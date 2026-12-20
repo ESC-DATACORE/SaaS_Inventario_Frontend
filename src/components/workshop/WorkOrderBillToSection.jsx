@@ -63,11 +63,29 @@ export default function WorkOrderBillToSection({ order, onChanged }) {
           className="px-3 py-1 text-xs font-medium text-white bg-violet-600 rounded-md hover:bg-violet-700 disabled:opacity-50">
           {saving ? '...' : 'Guardar'}
         </button>
-        <button type="button" onClick={() => { setEditing(false); setPicked(null); }}
-          className="px-3 py-1 text-xs text-gray-600 border border-gray-200 rounded-md hover:bg-gray-50">Cancelar</button>
+        {editing && (
+          <button type="button" onClick={() => { setEditing(false); setPicked(null); }}
+            className="px-3 py-1 text-xs text-gray-600 border border-gray-200 rounded-md hover:bg-gray-50">Cancelar</button>
+        )}
       </div>
     </div>
   );
+
+  // El tipo de orden se cobra a un tercero y aún no se escogió: obligatorio antes de facturar.
+  const required = Boolean(order.order_type?.bills_third_party) && !hasBillTo;
+  if (required && !locked) {
+    return (
+      <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 dark:border-amber-700/50 dark:bg-amber-900/20">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
+          <Building2 size={13} /> Escoge a quién se cobra
+        </p>
+        <p className="text-[11px] text-amber-700 dark:text-amber-300/80">
+          Las OT de tipo "{order.order_type.name}" se cobran a un tercero (ensambladora, aseguradora...). Sin él no se puede facturar. La OT sigue a nombre del cliente.
+        </p>
+        {picker}
+      </div>
+    );
+  }
 
   if (!hasBillTo) {
     return (

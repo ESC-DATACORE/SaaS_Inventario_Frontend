@@ -16,7 +16,7 @@ export const customerLabel = (c) => (c ? (c.business_name || `${c.first_name || 
 
 export default function WorkOrderDriverSection({ order, onChanged }) {
   // Con tercero que paga (garantía), el conductor queda registrado pero no se le factura.
-  const thirdParty = Boolean(order?.bill_to_customer_id);
+  const thirdParty = Boolean(order?.bill_to_customer_id || order?.order_type?.bills_third_party);
   const driver = order?.driver_customer_id ? order.driver : null;
   const locked = Boolean(order?.sale_id) || order?.status === 'cancelado';
   const [editing, setEditing] = useState(false);

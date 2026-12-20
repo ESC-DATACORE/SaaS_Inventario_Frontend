@@ -536,6 +536,10 @@ export default function WorkOrderDetailPage() {
   // la misma de confirmar una venta. Así no hay que ir a la venta a registrar
   // el pago, y la factura sale a la DIAN como contado si se pagó.
   const handleGenerateSale = async () => {
+    if (order?.order_type?.bills_third_party && !order?.bill_to_customer_id) {
+      toast.error(`Escoge a quién se cobra esta OT (tipo "${order.order_type.name}") en la tarjeta del cliente`);
+      return;
+    }
     const d = { admin_pct: 10, unforeseen_pct: 5, profit_pct: 5, ...(taxConfig?.aiu || {}) };
     setGenAiu({ enabled: false, admin_pct: d.admin_pct, unforeseen_pct: d.unforeseen_pct, profit_pct: d.profit_pct, object: '' });
     setGenCreditDays(Number(billTo?.payment_terms) > 0 ? Number(billTo.payment_terms) : 30);

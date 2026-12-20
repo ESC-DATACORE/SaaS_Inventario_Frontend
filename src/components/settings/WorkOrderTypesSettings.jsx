@@ -16,7 +16,7 @@ const COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2'
 const EMPTY = { name: '', color: COLORS[0], generates_invoice: true, show_customer_signature: true, cost_account_id: '', cost_third_party_id: '', bill_to_customer_id: '', service_conditions: '' };
 
 // A quién se cobra una OT del tipo: al cliente, a un tercero (ensambladora) o a nadie.
-const billingMode = (t) => (!t.generates_invoice ? 'none' : (t.bill_to_customer_id ? 'third' : 'customer'));
+const billingMode = (t) => (!t.generates_invoice ? 'none' : ((t.bills_third_party || t.bill_to_customer_id) ? 'third' : 'customer'));
 
 export default function WorkOrderTypesSettings({ canEdit }) {
   const [types, setTypes] = useState([]);
@@ -43,13 +43,13 @@ export default function WorkOrderTypesSettings({ canEdit }) {
 
   const save = async () => {
     if (!editing.name.trim()) return toast.error('Escribe el nombre del tipo de orden');
-    if (editing.mode === 'third' && !editing.bill_to_customer_id) return toast.error('Escoge el tercero a quien se cobra');
     setBusy(true);
     try {
       const { mode, ...rest } = editing;
       const data = {
         ...rest, name: editing.name.trim(),
         generates_invoice: mode !== 'none',
+        bills_third_party: mode === 'third',
         bill_to_customer_id: mode === 'third' ? editing.bill_to_customer_id : null,
       };
       if (editing.id) await workOrderTypesApi.update(editing.id, data);
@@ -99,7 +99,9 @@ export default function WorkOrderTypesSettings({ canEdit }) {
                 </p>
                 <p className="text-xs text-gray-500">
                   {!t.generates_invoice ? 'No genera factura'
-                    : t.bill_to_customer_id ? <>Se cobra a <strong>{t.bill_to_customer_name || 'un tercero'}</strong></> : 'Se cobra al cliente'}
+                    : (t.bills_third_party || t.bill_to_customer_id)
+                      ? <>Se cobra a un tercero{t.bill_to_customer_name && <> (sugerido: <strong>{t.bill_to_customer_name}</strong>)</>}</>
+                      : 'Se cobra al cliente'}
                   {' · '}{t.show_customer_signature ? 'Con firma del cliente' : 'Sin firma del cliente'}
                   {!t.generates_invoice && (
                     <> · Costo a {t.cost_account_label || 'cuenta de consumo interno'}{t.cost_third_party_name && ` (${t.cost_third_party_name})`}</>
@@ -161,7 +163,7 @@ export default function WorkOrderTypesSettings({ canEdit }) {
               <legend className="text-sm font-medium text-gray-800 mb-1">¿A quién se cobra?</legend>
               {[
                 ['customer', 'Al cliente', 'Factura o remisión a quien trae el vehículo (o al conductor, si la OT tiene uno).'],
-                ['third', 'A un tercero', 'Garantía que paga la ensambladora (ej. SYM), aseguradora... La OT sigue siendo del cliente, pero el cobro sale a nombre del tercero.'],
+                ['third', 'A un tercero', 'Garantía que paga la ensambladora, aseguradora... En cada OT se escoge a quién se cobra (SYM, AKT...). La OT sigue siendo del cliente.'],
                 ['none', 'No se cobra', 'Garantía propia o trabajo interno: se cierra con "Cerrar sin factura" y el costo de los repuestos va a una cuenta.'],
               ].map(([value, label, help]) => (
                 <label key={value} className="flex items-start gap-2 text-sm">
@@ -177,14 +179,18 @@ export default function WorkOrderTypesSettings({ canEdit }) {
 
             {editing.mode === 'third' && (
               <div className="sm:w-1/2">
-                <label className="block text-xs text-gray-500 mb-1">Tercero a quien se cobra</label>
+                <label className="block text-xs text-gray-500 mb-1">Tercero sugerido (opcional)</label>
                 <CustomerSearchInput
                   value={editing.bill_to_customer_id}
                   onChange={(id) => setEditing({ ...editing, bill_to_customer_id: id || '' })}
-                  placeholder={editing.bill_to_customer_name || 'Buscar cliente (ej. SYM)...'}
+                  placeholder={editing.bill_to_customer_name || 'Ninguno: se escoge en cada OT'}
                 />
+                {editing.bill_to_customer_id && (
+                  <button type="button" onClick={() => setEditing({ ...editing, bill_to_customer_id: '', bill_to_customer_name: null })}
+                    className="text-[11px] text-red-600 hover:underline mt-1">Quitar sugerido</button>
+                )}
                 <p className="text-[11px] text-gray-400 mt-1">
-                  Cada OT genera una remisión a su nombre; a fin de mes se agrupan en una factura desde "Pendientes por facturar".
+                  Úsalo si casi siempre es el mismo (ej. un tipo "Garantía SYM"). Si lo dejas vacío, cada OT pide escoger el tercero y no se factura sin él. Cada OT genera una remisión a nombre del tercero; a fin de mes se agrupan en una factura desde "Pendientes por facturar".
                 </p>
               </div>
             )}
