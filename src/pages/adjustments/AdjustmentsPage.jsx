@@ -8,6 +8,7 @@ import Pagination from '../../components/common/Pagination';
 import useUrlPageSync from '../../hooks/useUrlPageSync';
 import { usePermissions } from '../../store/tenantPermissionsStore';
 import { confirmDialog } from '../../utils/dialogs';
+import { adjustmentReasonLabel, personName } from '../../utils/adjustmentLabels';
 
 const AdjustmentsPage = () => {
   const navigate = useNavigate();
@@ -217,6 +218,8 @@ const AdjustmentsPage = () => {
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-500">Fecha</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-500">Tipo</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-500">Razón</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-500">Bodega</th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-500">Usuario</th>
                       <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase dark:text-gray-500">Estado</th>
                       <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase dark:text-gray-500">Items</th>
                       <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase dark:text-gray-500">Total</th>
@@ -235,8 +238,17 @@ const AdjustmentsPage = () => {
                         <td className="px-6 py-4 whitespace-nowrap">
                           {getTypeBadge(adjustment.adjustment_type)}
                         </td>
-                        <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100">
-                          {adjustment.reason}
+                        <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-100 whitespace-nowrap">
+                          {adjustmentReasonLabel(adjustment.reason)}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
+                          <div className="whitespace-nowrap">{adjustment.warehouse?.name || '—'}</div>
+                          {adjustment.warehouse?.branch?.name && (
+                            <div className="text-xs text-gray-500 dark:text-gray-400 whitespace-nowrap">{adjustment.warehouse.branch.name}</div>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-700 dark:text-gray-300 whitespace-nowrap">
+                          {personName(adjustment.user) || '—'}
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           {getStatusBadge(adjustment.status)}

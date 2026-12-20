@@ -4,11 +4,24 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useAdjustmentsStore } from '../../store/adjustmentsStore';
 import Layout from '../../components/layout/Layout';
 import toast from 'react-hot-toast';
-import { formatCurrency, localeDate } from '../../utils/formatters';
+import { formatCurrency, localeDate, localeDateTime } from '../../utils/formatters';
+import { adjustmentReasonLabel, personName, warehouseLabel } from '../../utils/adjustmentLabels';
 import { usePermissions } from '../../store/tenantPermissionsStore';
 import { confirmDialog } from '../../utils/dialogs';
 import Pagination from '../../components/common/Pagination';
 import { getPreferredPageSize } from '../../utils/pageSize';
+
+const ENTRY_STATUS = { draft: 'Borrador', posted: 'Contabilizado', voided: 'Anulado' };
+
+function Info({ label, value, sub, strong }) {
+  return (
+    <div>
+      <dt className="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">{label}</dt>
+      <dd className={`mt-1 text-gray-900 dark:text-gray-100 ${strong ? 'text-lg font-semibold' : 'font-medium'}`}>{value}</dd>
+      {sub && <dd className="text-xs text-gray-500 dark:text-gray-400">{sub}</dd>}
+    </div>
+  );
+}
 
 const AdjustmentDetailPage = () => {
   const can = usePermissions();
@@ -115,7 +128,7 @@ const AdjustmentDetailPage = () => {
               </button>
               <div>
                 <h1 className="text-3xl font-bold text-gray-800 dark:text-gray-100">Ajuste {adjustment.adjustment_number}</h1>
-                <p className="text-gray-600 mt-1 dark:text-gray-400">{adjustment.reason}</p>
+                <p className="text-gray-600 mt-1 dark:text-gray-400">{adjustmentReasonLabel(adjustment.reason)}</p>
               </div>
             </div>
             <div className="flex gap-2">
@@ -146,21 +159,47 @@ const AdjustmentDetailPage = () => {
         </div>
 
         {/* Info General */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-          <div className="bg-white rounded-lg shadow p-6 dark:bg-graphite">
-            <h3 className="text-sm font-medium text-gray-500 mb-2 dark:text-gray-500">Estado</h3>
+        <div className="bg-white rounded-lg shadow p-6 mb-6 dark:bg-graphite">
+          <div className="flex flex-wrap items-center gap-3 mb-5">
             {getStatusBadge(adjustment.status)}
+            <span className={`px-3 py-1 text-sm font-semibold rounded-full ${adjustment.adjustment_type === 'entrada' ? 'bg-blue-100 text-blue-800' : 'bg-orange-100 text-orange-800'}`}>
+              {adjustment.adjustment_type === 'entrada' ? 'Entrada (aumenta stock)' : 'Salida (disminuye stock)'}
+            </span>
           </div>
-          <div className="bg-white rounded-lg shadow p-6 dark:bg-graphite">
-            <h3 className="text-sm font-medium text-gray-500 mb-2 dark:text-gray-500">Tipo</h3>
-            <p className="text-lg font-semibold text-gray-900 capitalize dark:text-gray-100">{adjustment.adjustment_type}</p>
-          </div>
-          <div className="bg-white rounded-lg shadow p-6 dark:bg-graphite">
-            <h3 className="text-sm font-medium text-gray-500 mb-2 dark:text-gray-500">Fecha</h3>
-            <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-              {localeDate(adjustment.adjustment_date + 'T12:00:00')}
-            </p>
-          </div>
+          <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-4 text-sm">
+            <Info label="Bodega" value={warehouseLabel(adjustment.warehouse) || 'Sin bodega'} />
+            <Info label="Razón" value={adjustmentReasonLabel(adjustment.reason)} />
+            <Info label="Fecha del ajuste" value={localeDate(adjustment.adjustment_date + 'T12:00:00')} />
+            <Info label="Valor total" value={formatCurrency(totals.cost)} strong />
+            <Info label="Creado por" value={personName(adjustment.user) || '—'} sub={localeDateTime(adjustment.created_at)} />
+            {adjustment.status === 'confirmed' && (
+              <Info
+                label="Confirmado por"
+                value={personName(adjustment.confirmer) || (adjustment.confirmed_by ? '—' : 'No registrado')}
+                sub={localeDateTime(adjustment.confirmed_at || adjustment.updated_at)}
+              />
+            )}
+            {adjustment.status === 'cancelled' && (
+              <Info
+                label="Cancelado por"
+                value={personName(adjustment.canceller) || 'No registrado'}
+                sub={localeDateTime(adjustment.cancelled_at || adjustment.updated_at)}
+              />
+            )}
+            <Info
+              label="Asiento contable"
+              value={adjustment.journal_entry
+                ? `${adjustment.journal_entry.entry_number} · ${ENTRY_STATUS[adjustment.journal_entry.status] || adjustment.journal_entry.status}`
+                : (adjustment.status === 'confirmed' ? 'Sin asiento' : '—')}
+            />
+            {adjustment.physical_count && (
+              <Info label="Toma física" value={
+                <button onClick={() => navigate(`/inventory/physical-counts/${adjustment.physical_count.id}`)} className="text-blue-600 hover:underline">
+                  {adjustment.physical_count.count_number}
+                </button>
+              } />
+            )}
+          </dl>
         </div>
 
         {/* Items */}
