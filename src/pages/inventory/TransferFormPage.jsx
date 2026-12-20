@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { stockForWarehouse } from '../../utils/warehouseStock';
 import { ArrowLeft, Search, Plus, X } from 'lucide-react';
 import Layout from '../../components/layout/Layout';
 import useTransfersStore from '../../store/transfersStore';
@@ -8,6 +9,7 @@ import toast from 'react-hot-toast';
 
 const TransferFormPage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { createTransfer, loading } = useTransfersStore();
 
   const [warehouses, setWarehouses] = useState([]);
@@ -27,6 +29,40 @@ const TransferFormPage = () => {
 
   useEffect(() => {
     fetchWarehouses();
+  }, []);
+
+  // Prellenado desde una venta u OT: ?product=&from=&to=&qty=
+  useEffect(() => {
+    const productId = searchParams.get('product');
+    const from = searchParams.get('from') || '';
+    const to = searchParams.get('to') || '';
+    if (!from && !to && !productId) return;
+    setFormData((prev) => ({ ...prev, from_warehouse_id: from, to_warehouse_id: to }));
+    if (!productId || !from) return;
+    (async () => {
+      try {
+        const res = await api.get(`/products/${productId}`);
+        const product = res.data?.data;
+        if (!product) return;
+        const available = stockForWarehouse(product, from);
+        const wanted = parseFloat(searchParams.get('qty')) || 0;
+        setFormData((prev) => ({
+          ...prev,
+          items: [{
+            product_id: product.id,
+            product_name: product.name,
+            product_sku: product.sku,
+            available_stock: available,
+            quantity: Math.max(0, Math.min(wanted || available, available)),
+            unit_cost: parseFloat(product.average_cost || 0),
+          }],
+        }));
+        if (available <= 0) toast('La bodega de origen no tiene existencias de este producto');
+      } catch {
+        toast.error('No se pudo cargar el producto a trasladar');
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchWarehouses = async () => {
@@ -61,13 +97,14 @@ const TransferFormPage = () => {
       
       const productsData = response.data.data || [];
       
-      // Filtrar solo productos con stock disponible
-      const productsWithStock = productsData.filter(p => 
-        parseFloat(p.available_stock || 0) > 0
-      );
+      // Solo productos con existencias EN LA BODEGA DE ORIGEN (desglose por
+      // bodega del kardex; sin él, el stock disponible total).
+      const productsWithStock = productsData
+        .map(p => ({ ...p, _sourceQty: p.stock_by_warehouse ? stockForWarehouse(p, formData.from_warehouse_id) : parseFloat(p.available_stock || 0) }))
+        .filter(p => p._sourceQty > 0);
       
       if (productsWithStock.length === 0) {
-        setSearchError('No se encontraron productos con stock disponible');
+        setSearchError('No se encontraron productos con existencias en la bodega de origen');
       }
       
       setProducts(productsWithStock);
@@ -84,7 +121,7 @@ const TransferFormPage = () => {
     }
 
     // Verificar stock disponible
-    const availableStock = parseFloat(product.available_stock || 0);
+    const availableStock = product._sourceQty ?? parseFloat(product.available_stock || 0);
     if (availableStock <= 0) {
       toast('Este producto no tiene stock disponible en la bodega de origen');
       return;
@@ -312,7 +349,7 @@ const TransferFormPage = () => {
                     <tr>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Producto</th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">SKU</th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Stock Disponible</th>
+                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Disponible en origen</th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Cantidad</th>
                       <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Acciones</th>
                     </tr>
@@ -437,7 +474,7 @@ const TransferFormPage = () => {
                         </div>
                         <div className="text-right">
                           <p className="text-sm font-medium text-green-600">
-                            Stock: {product.available_stock}
+                            En origen: {product._sourceQty ?? product.available_stock}
                           </p>
                         </div>
                       </div>

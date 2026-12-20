@@ -1,5 +1,6 @@
 // frontend/src/pages/sales/SaleDetailPage.jsx
 import { useEffect, useState } from 'react';
+import { transferLink, warehousesText } from '../../utils/warehouseStock';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import useSalesStore from '../../store/salesStore';
 import { 
@@ -303,7 +304,9 @@ export default function SaleDetailPage() {
         setDianIncompleteModal({ customerId: data.customerId, missingFields: data.missingFields || [], paymentData });
       } else if (data.stock_errors && data.stock_errors.length > 0) {
         setStockErrors(data.stock_errors);
-        toast.error(`Stock insuficiente en ${data.stock_errors.length} ítem(s). Revisa las alternativas disponibles.`);
+        toast.error(data.stock_errors[0]?.scope === 'warehouse'
+          ? 'No hay suficiente en la bodega de la venta. Revisa dónde hay y pide un traslado.'
+          : `Stock insuficiente en ${data.stock_errors.length} ítem(s). Revisa las alternativas disponibles.`);
       } else {
         toast.error('Error registrando pago: ' + (data.message || error.message));
       }
@@ -1497,10 +1500,26 @@ export default function SaleDetailPage() {
                 <div className="flex items-center justify-between mb-2">
                   <div>
                     <p className="text-sm font-medium text-gray-900">{err.name}</p>
-                    <p className="text-xs text-gray-500">{err.sku} · Disponible: <span className="text-red-600 font-medium">{err.available_stock}</span> · Solicitado: {err.requested}</p>
+                    <p className="text-xs text-gray-500">{err.sku} · Disponible{err.scope === 'warehouse' ? ` en ${err.warehouse_name}` : ''}: <span className="text-red-600 font-medium">{err.available_stock}</span> · Solicitado: {err.requested}</p>
                   </div>
                 </div>
-                {err.alternatives && err.alternatives.length > 0 ? (
+                {err.scope === 'warehouse' ? (
+                  err.elsewhere?.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="text-amber-800">Hay en {warehousesText(err.elsewhere)}.</span>
+                      <a
+                        href={transferLink({ productId: err.product_id, fromWarehouseId: err.elsewhere[0].warehouse_id, toWarehouseId: err.warehouse_id, quantity: Math.max(0, err.requested - err.available_stock) })}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-semibold text-amber-900 underline"
+                      >
+                        Pedir traslado
+                      </a>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-gray-400 mt-1">Ninguna otra bodega tiene existencias</p>
+                  )
+                ) : err.alternatives && err.alternatives.length > 0 ? (
                   <div className="space-y-1.5">
                     <p className="text-xs font-medium text-green-700">Equivalentes disponibles:</p>
                     {err.alternatives.map(alt => (

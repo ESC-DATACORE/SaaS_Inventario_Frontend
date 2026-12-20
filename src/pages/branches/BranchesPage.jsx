@@ -577,6 +577,7 @@ const BranchesPage = () => {
               <div>
                 <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Usuarios de {usersModalBranch.name}</h2>
                 <p className="text-xs text-gray-500 mt-0.5 dark:text-gray-500">Solo los usuarios asignados podrán operar en esta sede</p>
+                <p className="text-xs text-gray-500 mt-0.5 dark:text-gray-500">Un administrador sin sedes asignadas opera todas; si le asignas sedes, queda limitado a ellas.</p>
               </div>
               <button onClick={closeUsersModal} className="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { WarehouseStockInline } from '../../components/products/WarehouseStock';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import useProductsStore from '../../store/productsStore';
 import { usePermissions } from '../../store/tenantPermissionsStore';
@@ -615,6 +616,7 @@ function ProductsPage() {
                               Mín: {parseFloat(product.min_stock)} {product.unit}
                             </div>
                           )}
+                          {product.track_inventory && <WarehouseStockInline stock={product.stock_by_warehouse} />}
                           {product.in_process_qty > 0 && (
                             <div
                               className="text-xs text-amber-600 mt-1 dark:text-amber-400 cursor-help"

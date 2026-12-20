@@ -1,4 +1,5 @@
 import { confirmDialog } from '../../utils/dialogs';
+import { WarehouseAvailability } from '../../components/products/WarehouseStock';
 import { useEffect, useState, useRef } from 'react';
 import Layout from '../../components/layout/Layout';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
@@ -1656,6 +1657,9 @@ export default function WorkOrderDetailPage() {
                                         )}
                                       </span>
                                   }
+                                  {p.product_type !== 'service' && p.track_inventory && (
+                                    <WarehouseAvailability product={p} warehouseId={order?.warehouse_id} className="ml-2" />
+                                  )}
                                   {p._equivalentsWithStock > 0 && (
                                     <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
                                       {p._equivalentsWithStock} equivalente(s) disponible(s)

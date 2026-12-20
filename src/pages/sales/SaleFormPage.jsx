@@ -1,5 +1,7 @@
 // frontend/src/pages/sales/SaleFormPage.jsx
 import { useState, useEffect, useMemo } from 'react';
+import { WarehouseAvailability } from '../../components/products/WarehouseStock';
+import { qtyInWarehouse, otherWarehousesWithStock, warehousesText } from '../../utils/warehouseStock';
 import { useNavigate, useParams, useSearchParams, useLocation } from 'react-router-dom';
 import useSalesStore from '../../store/salesStore';
 import useBranchStore from '../../store/branchStore';
@@ -627,6 +629,15 @@ function SaleFormPage() {
   };
 
   const handleAddItem = async (product) => {
+    // Bodega de la venta sin existencias pero otra sí: avisar (se puede
+    // agregar; al confirmar se valida la bodega).
+    {
+      const here = qtyInWarehouse(product, formData.warehouse_id);
+      const others = otherWarehousesWithStock(product, formData.warehouse_id);
+      if (here !== null && here <= 0 && others.length && parseFloat(product.current_stock || 0) > 0 && !product.allow_negative_stock) {
+        toast(`${product.name}: no hay en la bodega de esta venta. Hay en ${warehousesText(others.slice(0, 2))}; pide un traslado antes de confirmar.`, { icon: '🚚', duration: 6000 });
+      }
+    }
     // Verificar stock antes de agregar al carrito
     const stock = parseFloat(product.current_stock || 0);
     // Producto configurado para venderse con stock en 0: solo se avisa.
@@ -2082,6 +2093,9 @@ function SaleFormPage() {
                                 </span>
                               )}
                             </span>
+                          )}
+                          {product.product_type !== 'service' && product.track_inventory && (
+                            <WarehouseAvailability product={product} warehouseId={formData.warehouse_id} />
                           )}
                           {product._equivalentsWithStock > 0 && (
                             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">

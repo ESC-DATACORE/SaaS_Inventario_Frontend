@@ -21,14 +21,15 @@ const useBranchStore = create((set, get) => ({
     set({ loading: true });
     try {
       const response = await branchesService.getAll();
-      const branches = (response.data || []).filter(b => b.is_active !== false);
+      // can_operate=false: admin con sedes asignadas que no incluyen esta.
+      const branches = (response.data || []).filter(b => b.is_active !== false && b.can_operate !== false);
       set({ branches, loading: true, loaded: true });
 
       const current = get().activeBranchId;
       const stillValid = current && branches.some(b => b.id === current);
 
       if (!stillValid) {
-        const preferred = branches.find(b => b.is_main) || branches[0] || null;
+        const preferred = branches.find(b => b.is_user_default) || branches.find(b => b.is_main) || branches[0] || null;
         if (preferred) {
           get().setActiveBranch(preferred.id);
         }

@@ -10,6 +10,7 @@ import EquivalencesSection from '../../components/products/EquivalencesSection';
 import VehicleApplicationsSection from '../../components/products/VehicleApplicationsSection';
 import MovementsSection from '../../components/products/MovementsSection';
 import SuppliersSection from '../../components/products/SuppliersSection';
+import { WarehouseStockTable } from '../../components/products/WarehouseStock';
 import { ArrowLeft, Package, Users, Truck, Car, Activity, Edit3, ZoomIn, ClipboardList, Tags } from 'lucide-react';
 import PriceAdjustmentModal from '../../components/price-adjustments/PriceAdjustmentModal';
 import PriceHistorySection from '../../components/products/PriceHistorySection';
@@ -286,6 +287,11 @@ export default function ProductDetailPage() {
                 <DetailRow label="Permitir stock negativo" value={product.allow_negative_stock ? 'Sí' : 'No'} />
               </div>
             </div>
+            {product.track_inventory && product.stock_by_warehouse?.warehouses?.length > 0 && (
+              <div className="mt-6 pt-4 border-t border-gray-100">
+                <WarehouseStockTable stock={product.stock_by_warehouse} unit={product.unit_of_measure} productId={product.id} />
+              </div>
+            )}
             {product.in_process_qty > 0 && (
               <div className="mt-6 pt-4 border-t border-gray-100">
                 <button
