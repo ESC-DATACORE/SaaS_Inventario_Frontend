@@ -13,7 +13,10 @@ import { confirmDialog } from '../../utils/dialogs';
 
 const apiMsg = (e, fallback) => e?.response?.data?.message || fallback;
 const COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#6b7280'];
-const EMPTY = { name: '', color: COLORS[0], generates_invoice: true, show_customer_signature: true, cost_account_id: '', cost_third_party_id: '', service_conditions: '' };
+const EMPTY = { name: '', color: COLORS[0], generates_invoice: true, show_customer_signature: true, cost_account_id: '', cost_third_party_id: '', bill_to_customer_id: '', service_conditions: '' };
+
+// A quién se cobra una OT del tipo: al cliente, a un tercero (ensambladora) o a nadie.
+const billingMode = (t) => (!t.generates_invoice ? 'none' : (t.bill_to_customer_id ? 'third' : 'customer'));
 
 export default function WorkOrderTypesSettings({ canEdit }) {
   const [types, setTypes] = useState([]);
@@ -40,9 +43,15 @@ export default function WorkOrderTypesSettings({ canEdit }) {
 
   const save = async () => {
     if (!editing.name.trim()) return toast.error('Escribe el nombre del tipo de orden');
+    if (editing.mode === 'third' && !editing.bill_to_customer_id) return toast.error('Escoge el tercero a quien se cobra');
     setBusy(true);
     try {
-      const data = { ...editing, name: editing.name.trim() };
+      const { mode, ...rest } = editing;
+      const data = {
+        ...rest, name: editing.name.trim(),
+        generates_invoice: mode !== 'none',
+        bill_to_customer_id: mode === 'third' ? editing.bill_to_customer_id : null,
+      };
       if (editing.id) await workOrderTypesApi.update(editing.id, data);
       else await workOrderTypesApi.create(data);
       toast.success(editing.id ? 'Tipo de orden actualizado' : 'Tipo de orden creado');
@@ -72,10 +81,10 @@ export default function WorkOrderTypesSettings({ canEdit }) {
         <div>
           <h2 className="text-xl font-semibold mb-1">Tipos de orden de trabajo</h2>
           <p className="text-sm text-gray-500 max-w-2xl">
-            Clasifican los trabajos (mantenimiento, garantía, alistamiento...) y salen en el PDF de la OT. Un tipo que
-            <strong> no genera factura</strong> (ej. garantía) se cierra con "Cerrar sin factura": el costo de los repuestos
-            se lleva a la cuenta que indiques (gasto de garantías, o cuenta por cobrar a la ensambladora). Si no creas
-            tipos, las OT funcionan como siempre. Los cambios aquí se guardan al instante.
+            Clasifican los trabajos (mantenimiento, garantía, alistamiento...) y salen en el PDF de la OT. Cada tipo dice
+            <strong> a quién se cobra</strong>: al cliente; <strong>a un tercero</strong> (garantía que paga la ensambladora:
+            remisión a su nombre por OT y factura agrupada del mes); o a nadie (se cierra con "Cerrar sin factura" y el
+            costo de los repuestos va a la cuenta que indiques). Si no creas tipos, las OT funcionan como siempre.
           </p>
         </div>
 
@@ -89,7 +98,8 @@ export default function WorkOrderTypesSettings({ canEdit }) {
                   {t.name}{!t.is_active && <span className="ml-2 text-xs text-gray-500">(desactivado)</span>}
                 </p>
                 <p className="text-xs text-gray-500">
-                  {t.generates_invoice ? 'Genera factura' : 'No genera factura'}
+                  {!t.generates_invoice ? 'No genera factura'
+                    : t.bill_to_customer_id ? <>Se cobra a <strong>{t.bill_to_customer_name || 'un tercero'}</strong></> : 'Se cobra al cliente'}
                   {' · '}{t.show_customer_signature ? 'Con firma del cliente' : 'Sin firma del cliente'}
                   {!t.generates_invoice && (
                     <> · Costo a {t.cost_account_label || 'cuenta de consumo interno'}{t.cost_third_party_name && ` (${t.cost_third_party_name})`}</>
@@ -103,6 +113,8 @@ export default function WorkOrderTypesSettings({ canEdit }) {
                     show_customer_signature: t.show_customer_signature, cost_account_id: t.cost_account_id || '',
                     cost_third_party_id: t.cost_third_party_id || '', cost_third_party_name: t.cost_third_party_name,
                     service_conditions: t.service_conditions || '',
+                    bill_to_customer_id: t.bill_to_customer_id || '', bill_to_customer_name: t.bill_to_customer_name,
+                    mode: billingMode(t),
                   })} className="text-blue-600 hover:underline">Editar</button>
                   <button type="button" disabled={busy}
                     onClick={() => run(() => workOrderTypesApi.update(t.id, { is_active: !t.is_active }), t.is_active ? 'Tipo desactivado' : 'Tipo activado')}
@@ -122,7 +134,7 @@ export default function WorkOrderTypesSettings({ canEdit }) {
         </div>
 
         {canEdit && !editing && (
-          <button type="button" onClick={() => setEditing({ ...EMPTY })}
+          <button type="button" onClick={() => setEditing({ ...EMPTY, mode: 'customer' })}
             className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-700">
             Agregar tipo de orden
           </button>
@@ -145,14 +157,37 @@ export default function WorkOrderTypesSettings({ canEdit }) {
               </div>
             </div>
 
-            <label className="flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-0.5" checked={editing.generates_invoice}
-                onChange={(e) => setEditing({ ...editing, generates_invoice: e.target.checked })} />
-              <span>
-                <span className="font-medium text-gray-800">Genera factura o remisión al cliente</span>
-                <span className="block text-xs text-gray-500">Desmárcalo para garantías u otros trabajos que no se le cobran al cliente.</span>
-              </span>
-            </label>
+            <fieldset className="space-y-1.5">
+              <legend className="text-sm font-medium text-gray-800 mb-1">¿A quién se cobra?</legend>
+              {[
+                ['customer', 'Al cliente', 'Factura o remisión a quien trae el vehículo (o al conductor, si la OT tiene uno).'],
+                ['third', 'A un tercero', 'Garantía que paga la ensambladora (ej. SYM), aseguradora... La OT sigue siendo del cliente, pero el cobro sale a nombre del tercero.'],
+                ['none', 'No se cobra', 'Garantía propia o trabajo interno: se cierra con "Cerrar sin factura" y el costo de los repuestos va a una cuenta.'],
+              ].map(([value, label, help]) => (
+                <label key={value} className="flex items-start gap-2 text-sm">
+                  <input type="radio" name="billing_mode" className="mt-0.5" checked={editing.mode === value}
+                    onChange={() => setEditing({ ...editing, mode: value })} />
+                  <span>
+                    <span className="font-medium text-gray-800">{label}</span>
+                    <span className="block text-xs text-gray-500">{help}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+
+            {editing.mode === 'third' && (
+              <div className="sm:w-1/2">
+                <label className="block text-xs text-gray-500 mb-1">Tercero a quien se cobra</label>
+                <CustomerSearchInput
+                  value={editing.bill_to_customer_id}
+                  onChange={(id) => setEditing({ ...editing, bill_to_customer_id: id || '' })}
+                  placeholder={editing.bill_to_customer_name || 'Buscar cliente (ej. SYM)...'}
+                />
+                <p className="text-[11px] text-gray-400 mt-1">
+                  Cada OT genera una remisión a su nombre; a fin de mes se agrupan en una factura desde "Pendientes por facturar".
+                </p>
+              </div>
+            )}
 
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-0.5" checked={editing.show_customer_signature}
@@ -163,7 +198,7 @@ export default function WorkOrderTypesSettings({ canEdit }) {
               </span>
             </label>
 
-            {!editing.generates_invoice && (
+            {editing.mode === 'none' && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
                   <label className="block text-xs text-gray-500 mb-1">Cuenta del costo de los repuestos</label>

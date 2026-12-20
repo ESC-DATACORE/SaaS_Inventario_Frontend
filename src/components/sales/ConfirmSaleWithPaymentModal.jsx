@@ -98,6 +98,9 @@ const ConfirmSaleWithPaymentModal = ({
   children = null,
   // Plazo sugerido al elegir parcial / crédito (ej. el del cliente).
   defaultCreditDays = 30,
+  // Forma de pago con que abre: 'full' (contado) o 'credit' (ej. OT que se
+  // cobra a la ensambladora: no se recibe pago al cerrarla).
+  defaultPaymentType = 'full',
 }) => {
   const isPaymentMode = mode === 'payment';
   const blockCredit = !isPaymentMode && !allowCredit;
@@ -128,8 +131,9 @@ const ConfirmSaleWithPaymentModal = ({
     if (isOpen) {
       setDocType(currentDocType || 'remision');
       setPaymentMethod('cash');
-      setPaidAmount(saleTotal);
-      setPaymentType('full');
+      const startCredit = defaultPaymentType === 'credit' && allowCredit && !isPaymentMode;
+      setPaidAmount(startCredit ? 0 : saleTotal);
+      setPaymentType(startCredit ? 'credit' : 'full');
       if (CREDIT_DAYS_OPTIONS.includes(Number(defaultCreditDays))) {
         setCreditDays(Number(defaultCreditDays));
         setCustomDays('');

@@ -28,6 +28,7 @@ import CompleteCustomerDianModal from '../../components/dian/CompleteCustomerDia
 import CustomerQuickViewModal from '../../components/customers/CustomerQuickViewModal';
 import { formatQuantity, localeDate, localeDateTime } from '../../utils/formatters';
 import WorkOrderDriverSection from '../../components/workshop/WorkOrderDriverSection';
+import WorkOrderBillToSection from '../../components/workshop/WorkOrderBillToSection';
 import { meterUnitOf, fmtMeter } from '../../constants/vehicleTypes';
 import ComboPickerModal from '../../components/combos/ComboPickerModal';
 import WorkOrderPaymentsPanel from '../../components/workshop/WorkOrderPaymentsPanel';
@@ -110,8 +111,9 @@ export default function WorkOrderDetailPage() {
   const hidePrices = user?.role === 'technician';
   // A nombre de quién sale el documento: el conductor si la OT tiene uno
   // distinto al propietario (ver WorkOrderDriverSection).
-  const billToId = order?.driver_customer_id || order?.customer_id || null;
-  const billTo = order?.driver_customer_id ? order?.driver : order?.customer;
+  // Orden: tercero del tipo de orden (garantía SYM) > conductor > propietario.
+  const billToId = order?.bill_to_customer_id || order?.driver_customer_id || order?.customer_id || null;
+  const billTo = order?.bill_to_customer_id ? order?.bill_to : (order?.driver_customer_id ? order?.driver : order?.customer);
 
   // Reversar estado (solo admin) — OT bloqueada en 'listo'/'entregado'
   const [showRevertModal, setShowRevertModal] = useState(false);
@@ -538,7 +540,8 @@ export default function WorkOrderDetailPage() {
     setGenAiu({ enabled: false, admin_pct: d.admin_pct, unforeseen_pct: d.unforeseen_pct, profit_pct: d.profit_pct, object: '' });
     setGenCreditDays(Number(billTo?.payment_terms) > 0 ? Number(billTo.payment_terms) : 30);
     setGenPickedUp(false);
-    setGenDocPreset(null);
+    // Cobro a un tercero (garantía SYM): remisión, que luego se agrupa en la factura del mes.
+    setGenDocPreset(order?.bill_to_customer_id ? 'remision' : null);
     if (!isQuickFlow() && billToId) {
       setGeneratingSale(true);
       const found = await fetchOtherPending(billToId, { excludeWorkOrderId: order.id, allowDisabled: true });
@@ -2251,6 +2254,9 @@ export default function WorkOrderDetailPage() {
               {order.customer && !editingCustomer && !hidePrices && (
                 <WorkOrderDriverSection order={order} onChanged={() => fetchOrder(id)} />
               )}
+              {order.customer && !editingCustomer && !hidePrices && (
+                <WorkOrderBillToSection order={order} onChanged={() => fetchOrder(id)} />
+              )}
             </div>
 
             {/* Vendedor (comisión por facturación) */}
@@ -2791,15 +2797,23 @@ export default function WorkOrderDetailPage() {
           ? `Saldo por cobrar (total ${COP(order?.total_amount)} − abonos ${COP(order?.paid_amount)})`
           : 'Total de la OT'}
         currentDocType={genDocPreset}
+        defaultPaymentType={order?.bill_to_customer_id ? 'credit' : 'full'}
         defaultCreditDays={genCreditDays}
         customerId={enabledModules?.includes('receivables') ? billToId : null}
         canCreateAdvance={false}
         allowCredit={!!billToId && String(billTo?.tax_id || '').trim() !== '222222222222'}
       >
         {billTo && (
-          <p className={`text-sm rounded-lg px-3 py-2 ${order?.driver_customer_id ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-gray-600'}`}>
+          <p className={`text-sm rounded-lg px-3 py-2 ${order?.bill_to_customer_id ? 'bg-violet-50 text-violet-800 border border-violet-200' : order?.driver_customer_id ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-gray-600'}`}>
             A nombre de: <span className="font-semibold">{billTo.business_name || [billTo.first_name, billTo.last_name].filter(Boolean).join(' ')}</span>
-            {order?.driver_customer_id && <span className="block text-xs">Conductor (el vehículo es de {order.customer ? (order.customer.business_name || [order.customer.first_name, order.customer.last_name].filter(Boolean).join(' ')) : 'otra persona'})</span>}
+            {order?.bill_to_customer_id && (
+              <span className="block text-xs">
+                Cobro a un tercero (el vehículo es de {order.customer ? (order.customer.business_name || [order.customer.first_name, order.customer.last_name].filter(Boolean).join(' ')) : 'otra persona'}
+                {order.driver_customer_id && order.driver ? `; lo trae ${order.driver.business_name || [order.driver.first_name, order.driver.last_name].filter(Boolean).join(' ')}` : ''})
+                {order.warranty_claim_number ? ` · Reclamación ${order.warranty_claim_number}` : ' · sin número de reclamación'}
+              </span>
+            )}
+            {!order?.bill_to_customer_id && order?.driver_customer_id && <span className="block text-xs">Conductor (el vehículo es de {order.customer ? (order.customer.business_name || [order.customer.first_name, order.customer.last_name].filter(Boolean).join(' ')) : 'otra persona'})</span>}
           </p>
         )}
         {taxConfig?.aiu?.enabled && (
@@ -2949,7 +2963,7 @@ export default function WorkOrderDetailPage() {
           setPendingNotice(null);
           if (choice === 'hold') toast(pendingNotice?.disabledReason ? 'La OT sigue en Lista: genera su documento cuando quieras.' : 'La OT sigue en Lista. Factúrala con las demás desde el listado de OT o Ventas → Pendientes por facturar.', { duration: 7000 });
           else if (choice === 'group') setGroupBilling(true);
-          else { setGenDocPreset(choice === 'wait' ? 'remision' : null); setShowGenSaleModal(true); }
+          else { setGenDocPreset(choice === 'wait' || order?.bill_to_customer_id ? 'remision' : null); setShowGenSaleModal(true); }
         }}
       />
       <PendingBillingModal

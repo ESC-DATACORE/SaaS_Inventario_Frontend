@@ -15,6 +15,8 @@ import { confirmDialog } from '../../utils/dialogs';
 export const customerLabel = (c) => (c ? (c.business_name || `${c.first_name || ''} ${c.last_name || ''}`.trim()) : '');
 
 export default function WorkOrderDriverSection({ order, onChanged }) {
+  // Con tercero que paga (garantía), el conductor queda registrado pero no se le factura.
+  const thirdParty = Boolean(order?.bill_to_customer_id);
   const driver = order?.driver_customer_id ? order.driver : null;
   const locked = Boolean(order?.sale_id) || order?.status === 'cancelado';
   const [editing, setEditing] = useState(false);
@@ -69,7 +71,7 @@ export default function WorkOrderDriverSection({ order, onChanged }) {
         <div className="text-sm">
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-              <UserCheck size={13} /> Conductor · se factura a su nombre
+              <UserCheck size={13} /> Conductor{thirdParty ? ' · quien trae el vehículo' : ' · se factura a su nombre'}
             </span>
             {!locked && !editing && (
               <span className="flex gap-3">
@@ -94,7 +96,7 @@ export default function WorkOrderDriverSection({ order, onChanged }) {
           <input type="checkbox" className="mt-0.5" checked={false} onChange={() => setEditing(true)} />
           <span>
             El conductor es distinto al propietario
-            <span className="block text-gray-400">El documento saldrá a nombre de quien conduce y paga.</span>
+            <span className="block text-gray-400">{thirdParty ? 'Queda registrado quién trae el vehículo; el cobro sigue siendo al tercero.' : 'El documento saldrá a nombre de quien conduce y paga.'}</span>
           </span>
         </label>
       )}
