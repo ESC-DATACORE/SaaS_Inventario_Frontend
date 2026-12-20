@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAdjustmentsStore } from '../../store/adjustmentsStore';
 import Layout from '../../components/layout/Layout';
@@ -6,6 +7,8 @@ import toast from 'react-hot-toast';
 import { formatCurrency, localeDate } from '../../utils/formatters';
 import { usePermissions } from '../../store/tenantPermissionsStore';
 import { confirmDialog } from '../../utils/dialogs';
+import Pagination from '../../components/common/Pagination';
+import { getPreferredPageSize } from '../../utils/pageSize';
 
 const AdjustmentDetailPage = () => {
   const can = usePermissions();
@@ -24,6 +27,21 @@ const AdjustmentDetailPage = () => {
     fetchAdjustmentById(id);
     return () => clearAdjustment();
   }, [id]);
+
+  // Un ajuste puede traer cientos de líneas (p. ej. un inventario inicial):
+  // búsqueda y paginación en el navegador, los totales siguen siendo de todo el ajuste.
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(getPreferredPageSize);
+  const filteredItems = useMemo(() => {
+    const items = adjustment?.items || [];
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((i) => `${i.product?.name || ''} ${i.product?.sku || ''}`.toLowerCase().includes(q));
+  }, [adjustment, search]);
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageItems = filteredItems.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const handleConfirm = async () => {
     if (await confirmDialog('Esta acción actualizará el inventario y no podrá deshacerse.', { title: '¿Confirmar este ajuste?', confirmText: 'Confirmar', tone: 'primary' })) {
@@ -147,9 +165,33 @@ const AdjustmentDetailPage = () => {
 
         {/* Items */}
         <div className="bg-white rounded-lg shadow mb-6 dark:bg-graphite">
-          <div className="p-4 border-b border-gray-200 dark:border-white/10">
-            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">Productos</h2>
+          <div className="p-4 border-b border-gray-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold text-gray-800 dark:text-gray-100">
+              Productos <span className="text-sm font-normal text-gray-500">({adjustment.items?.length || 0})</span>
+            </h2>
+            <div className="relative w-full sm:w-72">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+                placeholder="Buscar por nombre o código"
+                className="w-full pl-9 pr-3 py-2 text-sm border border-gray-300 rounded-lg dark:bg-graphite-2 dark:border-white/10 dark:text-gray-100"
+              />
+            </div>
           </div>
+          {filteredItems.length > pageSize && (
+            <Pagination
+              variant="top"
+              className="px-4 pt-3"
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredItems.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(n) => { setPageSize(n); setPage(1); }}
+            />
+          )}
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200 dark:divide-white/10">
               <thead className="bg-gray-50 dark:bg-graphite-2">
@@ -161,7 +203,7 @@ const AdjustmentDetailPage = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200 dark:bg-graphite dark:divide-white/10">
-                {adjustment.items?.map((item) => (
+                {pageItems.map((item) => (
                   <tr key={item.id}>
                     <td className="px-6 py-4">
                       <div className="text-sm font-medium text-gray-900 dark:text-gray-100">{item.product?.name}</div>
@@ -187,6 +229,20 @@ const AdjustmentDetailPage = () => {
               </tfoot>
             </table>
           </div>
+          {filteredItems.length === 0 && (
+            <p className="p-6 text-center text-sm text-gray-500">Ningún producto coincide con la búsqueda.</p>
+          )}
+          {filteredItems.length > pageSize && (
+            <Pagination
+              className="px-4 pb-4"
+              currentPage={currentPage}
+              totalPages={totalPages}
+              totalItems={filteredItems.length}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(n) => { setPageSize(n); setPage(1); }}
+            />
+          )}
         </div>
 
         {/* Notas */}
