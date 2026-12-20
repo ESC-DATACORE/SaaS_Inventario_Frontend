@@ -38,6 +38,15 @@ export const sendAutoTestDocuments      = (count = 2, documentType = 'invoice') 
 export const sendFullHabilitacionSet    = (documentType = 'invoice') =>
   api.post('/dian/send-auto-test', { mode: 'full', document_type: documentType }, { timeout: TEST_SET_TIMEOUT });
 
+// Nota de ajuste de nómina de prueba (ajusta una nómina de prueba ya aceptada en el set)
+export const sendPayrollAdjustmentTest = (adjustmentType = 'replace', predecessorNumber = null) =>
+  api.post('/dian/send-auto-test', { document_type: 'payroll_adjustment', adjustment_type: adjustmentType, predecessor_number: predecessorNumber }, { timeout: TEST_SET_TIMEOUT });
+export const getPayrollTestPredecessors = () => api.get('/dian/payroll-test-predecessors');
+
+// Resoluciones de pruebas con los datos fijos de la DIAN
+export const getTestResolutionPresets = () => api.get('/dian/resolutions/test-presets');
+export const createTestResolutions = (payload) => api.post('/dian/resolutions/test-presets', payload);
+
 // ── Log de eventos ───────────────────────────────────────────
 export const getDianEvents        = (params = {}) => api.get('/dian/events', { params });
 

@@ -10,6 +10,8 @@ import {
   diagnoseCert,
 } from '../../api/dian';
 import { branchesService } from '../../api/branches';
+import TestResolutionsQuickAdd from '../../components/dian/TestResolutionsQuickAdd';
+import PayrollAdjustmentTestPanel from '../../components/dian/PayrollAdjustmentTestPanel';
 import Layout from '../../components/layout/Layout';
 import DivipolaCitySelect from '../../components/common/DivipolaCitySelect';
 import { FISCAL_RESPONSIBILITIES, parseResponsibilities } from '../../constants/fiscalResponsibilities';
@@ -88,6 +90,8 @@ export default function DianConfigPage() {
   const [sendingTest, setSendingTest] = useState(false);
   const [testResults, setTestResults] = useState(null);
   const [testDocType, setTestDocType] = useState('invoice');
+  const [showQuickRes, setShowQuickRes] = useState(false);
+  const [payrollTestKey, setPayrollTestKey] = useState(0);
   const [diagnosing, setDiagnosing] = useState(false);
   const [certDiag, setCertDiag] = useState(null);
   const [numberingRanges, setNumberingRanges] = useState(null);
@@ -330,6 +334,7 @@ export default function DianConfigPage() {
       const r = await sendAutoTestDocuments(count, testDocType);
       const results = r.data.data || [];
       setTestResults(results);
+      if (testDocType === 'payroll') setPayrollTestKey((k) => k + 1);
       const allOk = results.every(d => d.accepted);
       showToast(allOk
         ? `${count} documento(s) de prueba aceptados por DIAN`
@@ -712,12 +717,25 @@ export default function DianConfigPage() {
                 de las facturas electrónicas se tomará de aquí.
               </p>
             </div>
-            <button onClick={() => { setEditingResId(null); setShowResForm(true); }}
-              disabled={branches.length === 0}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed">
-              + Nueva Resolución
-            </button>
+            <div className="flex gap-2">
+              <button onClick={() => setShowQuickRes(true)}
+                disabled={branches.length === 0}
+                className="px-4 py-2 border border-blue-600 text-blue-700 rounded-lg text-sm font-medium hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                + Resoluciones de prueba
+              </button>
+              <button onClick={() => { setEditingResId(null); setShowResForm(true); }}
+                disabled={branches.length === 0}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed">
+                + Nueva Resolución
+              </button>
+            </div>
           </div>
+          <TestResolutionsQuickAdd
+            open={showQuickRes}
+            onClose={() => setShowQuickRes(false)}
+            branches={branches}
+            onCreated={async (msg) => { showToast(msg || 'Resoluciones de prueba creadas'); await loadAll(); }}
+          />
 
           {/* Aviso explícito: no se puede crear resolución sin sedes registradas */}
           {branches.length === 0 && (
@@ -1088,10 +1106,24 @@ export default function DianConfigPage() {
                     Nómina: se envía el documento de un empleado real con un mes completo calculado en el momento (sueldo, auxilio de
                     transporte, salud y pensión). <strong>No se crea periodo, documento de nómina ni asiento contable</strong>: solo se usa un
                     número de la resolución de pruebas de nómina. Requiere el Software ID y el PIN de nómina y el TestSetId en esa resolución.
-                    Repite la prueba hasta completar los documentos que pida el set en el portal de la DIAN.
+                    Repite la prueba hasta completar los documentos que pida el set en el portal de la DIAN (según la DIAN, 4 nóminas y
+                    4 notas de ajuste; el portal muestra el mínimo exacto en "Total de documentos aceptados requeridos").
                   </p>
                 )}
               </div>
+
+              {testDocType === 'payroll' && (
+                <PayrollAdjustmentTestPanel
+                  disabled={sendingTest}
+                  refreshKey={payrollTestKey}
+                  onSending={setSendingTest}
+                  onResults={async (results, msg) => {
+                    setTestResults(results);
+                    showToast(msg || 'Nota enviada', results.every((r) => r.accepted) ? 'success' : 'error');
+                    await loadAll();
+                  }}
+                />
+              )}
 
               {/* Set completo — recomendado (solo disponible para Factura Electrónica) */}
               {testDocType === 'invoice' && (
@@ -1158,11 +1190,11 @@ export default function DianConfigPage() {
                   </div>
 
                   {/* Agrupado por tipo */}
-                  {['factura', 'documento_soporte', 'nomina', 'nota_credito', 'nota_debito'].map(tipo => {
+                  {['factura', 'documento_soporte', 'nomina', 'nota_ajuste_nomina', 'nota_credito', 'nota_debito'].map(tipo => {
                     const grupo = testResults.filter(r => r.type === tipo || (!r.type && tipo === 'factura'));
                     if (!grupo.length) return null;
-                    const tipoLabel = { factura: 'Facturas', documento_soporte: 'Documentos Soporte', nomina: 'Nómina electrónica', nota_credito: 'Notas Crédito', nota_debito: 'Notas Débito' }[tipo];
-                    const tipoColor = { factura: 'blue', documento_soporte: 'teal', nomina: 'indigo', nota_credito: 'purple', nota_debito: 'orange' }[tipo];
+                    const tipoLabel = { factura: 'Facturas', documento_soporte: 'Documentos Soporte', nomina: 'Nómina electrónica', nota_ajuste_nomina: 'Notas de ajuste de nómina', nota_credito: 'Notas Crédito', nota_debito: 'Notas Débito' }[tipo];
+                    const tipoColor = { factura: 'blue', documento_soporte: 'teal', nomina: 'indigo', nota_ajuste_nomina: 'indigo', nota_credito: 'purple', nota_debito: 'orange' }[tipo];
                     return (
                       <div key={tipo}>
                         <p className={`text-xs font-semibold text-${tipoColor}-700 mb-1 mt-3`}>{tipoLabel}</p>
