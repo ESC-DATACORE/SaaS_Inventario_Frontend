@@ -652,7 +652,9 @@ export default function WhatsAppInboxPage() {
     if (!selectedId || !blob) return;
     setSending(true);
     try {
-      const file = new File([blob], `audio-${Date.now()}.webm`, { type: blob.type || 'audio/webm' });
+      const type = blob.type || 'audio/webm';
+      const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm';
+      const file = new File([blob], `audio-${Date.now()}.${ext}`, { type });
       const fd = new FormData();
       fd.append('file', file);
       fd.append('type', 'audio');
@@ -672,11 +674,13 @@ export default function WhatsAppInboxPage() {
     if (!operational || !selectedId || recording) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : MediaRecorder.isTypeSupported('audio/webm')
-          ? 'audio/webm'
-          : '';
+      // WhatsApp acepta OGG/Opus y M4A; el WebM de Chrome lo convierte el servidor a OGG.
+      const mime = [
+        'audio/ogg;codecs=opus',
+        'audio/webm;codecs=opus',
+        'audio/mp4',
+        'audio/webm',
+      ].find((m) => MediaRecorder.isTypeSupported(m)) || '';
       const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
       chunksRef.current = [];
       recorder.ondataavailable = (ev) => {
