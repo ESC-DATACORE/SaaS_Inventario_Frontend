@@ -336,10 +336,13 @@ export default function DianConfigPage() {
       setTestResults(results);
       if (testDocType === 'payroll') setPayrollTestKey((k) => k + 1);
       const allOk = results.every(d => d.accepted);
-      showToast(allOk
-        ? `${count} documento(s) de prueba aceptados por DIAN`
-        : `Documentos enviados. Revise los resultados.`,
-        allOk ? 'success' : 'error');
+      const anyPending = results.some(d => d.pending);
+      showToast(testDocType === 'payroll' && r.data.message
+        ? r.data.message
+        : allOk
+          ? `${count} documento(s) de prueba aceptados por DIAN`
+          : `Documentos enviados. Revise los resultados.`,
+        allOk ? 'success' : anyPending && results.every(d => d.accepted || d.pending) ? 'info' : 'error');
       await loadAll();
     } catch (e) {
       showToast(e.response?.data?.message || 'Error al enviar documentos de prueba', 'error');
@@ -413,7 +416,7 @@ export default function DianConfigPage() {
       {/* Toast */}
       {toast && (
         <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium
-          ${toast.type === 'error' ? 'bg-red-600 text-white' : 'bg-green-600 text-white'}`}>
+          ${toast.type === 'error' ? 'bg-red-600 text-white' : toast.type === 'info' ? 'bg-amber-500 text-white' : 'bg-green-600 text-white'}`}>
           {toast.msg}
         </div>
       )}
@@ -1119,7 +1122,7 @@ export default function DianConfigPage() {
                   onSending={setSendingTest}
                   onResults={async (results, msg) => {
                     setTestResults(results);
-                    showToast(msg || 'Nota enviada', results.every((r) => r.accepted) ? 'success' : 'error');
+                    showToast(msg || 'Nota enviada', results.every((r) => r.accepted) ? 'success' : results.every((r) => r.accepted || r.pending) ? 'info' : 'error');
                     await loadAll();
                   }}
                 />
@@ -1161,6 +1164,15 @@ export default function DianConfigPage() {
                     ? <><ClockIcon className="w-4 h-4 animate-pulse" /> Enviando...</>
                     : <><DocumentTextIcon className="w-4 h-4" /> Prueba rápida — 1 documento</>}
                 </button>
+                {testDocType === 'payroll' && <button
+                  onClick={() => handleAutoTest(4)}
+                  disabled={sendingTest}
+                  className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium
+                    hover:bg-indigo-700 disabled:opacity-50 transition-colors flex items-center gap-2">
+                  {sendingTest
+                    ? <><ClockIcon className="w-4 h-4 animate-pulse" /> Enviando...</>
+                    : <><DocumentTextIcon className="w-4 h-4" /> Enviar 4 nóminas</>}
+                </button>}
                 {testDocType !== 'payroll' && <button
                   onClick={() => handleAutoTest(2)}
                   disabled={sendingTest}
@@ -1200,13 +1212,15 @@ export default function DianConfigPage() {
                         <p className={`text-xs font-semibold text-${tipoColor}-700 mb-1 mt-3`}>{tipoLabel}</p>
                         {grupo.map((r, idx) => (
                           <div key={idx} className={`rounded-lg p-3 text-sm mb-1.5
-                            ${r.accepted ? 'bg-green-50 border border-green-200' : 'bg-red-50 border border-red-200'}`}>
+                            ${r.accepted ? 'bg-green-50 border border-green-200' : r.pending ? 'bg-amber-50 border border-amber-200' : 'bg-red-50 border border-red-200'}`}>
                             <div className="flex items-start gap-3">
                               {r.accepted
                                 ? <CheckCircleIcon className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
-                                : <ExclamationTriangleIcon className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />}
+                                : r.pending
+                                  ? <ClockIcon className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
+                                  : <ExclamationTriangleIcon className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />}
                               <div className="flex-1 min-w-0">
-                                <p className={`font-medium ${r.accepted ? 'text-green-800' : 'text-red-800'}`}>
+                                <p className={`font-medium ${r.accepted ? 'text-green-800' : r.pending ? 'text-amber-800' : 'text-red-800'}`}>
                                   {r.label || `Documento ${r.index}`}: {r.invoiceNumber || 'Error al generar'}
                                   {r.employee && <span className="text-xs font-normal text-gray-500 ml-2">· {r.employee}</span>}
                                   {r.refInvoice && r.refInvoice !== '—' && (
@@ -1218,7 +1232,12 @@ export default function DianConfigPage() {
                                     {tipo === 'factura' ? 'CUFE' : tipo === 'documento_soporte' ? 'CUDS' : tipo === 'nomina' ? 'CUNE' : 'CUDE'}: {r.cufe?.substring(0, 32)}...
                                   </p>
                                 )}
-                                {!r.accepted && (
+                                {r.pending && (
+                                  <p className="text-xs text-amber-700 mt-1">
+                                    En proceso de validación en la DIAN (no es un rechazo). Use "Consultar pendientes" en un minuto.
+                                  </p>
+                                )}
+                                {!r.accepted && !r.pending && (
                                   <div className="mt-1 space-y-0.5">
                                     {r.error && <p className="text-xs text-red-700 font-medium">{r.error}</p>}
                                     {r.statusCode && <p className="text-xs text-red-600">Código: <strong>{r.statusCode}</strong></p>}
