@@ -294,7 +294,7 @@ export default function WhatsAppSettingsTab() {
               <>
                 <p className="font-semibold text-amber-800 text-sm">Cloud API no conectada</p>
                 <p className="text-xs text-amber-700">
-                  Escanea el QR en WhatsApp Business App vía Embedded Signup, o completa el formulario cuando Meta entregue los IDs.
+                  Usa el botón &quot;Conectar con Meta&quot; de abajo: se abre una ventana de Meta que te guía paso a paso.
                 </p>
               </>
             )}
