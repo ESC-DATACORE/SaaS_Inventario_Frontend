@@ -48,7 +48,7 @@ function loadFacebookSdk(appId) {
         appId,
         cookie: true,
         xfbml: false,
-        version: 'v21.0',
+        version: 'v24.0',
       });
       resolve(window.FB);
     };
