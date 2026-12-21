@@ -68,6 +68,9 @@ export default function WhatsAppSettingsTab() {
   const [waStatus, setWaStatus] = useState(null);
   const [loadingWa, setLoadingWa] = useState(true);
   const [connecting, setConnecting] = useState(false);
+  // true = el número ya está en la app WhatsApp Business del celular y se
+  // sigue usando allí (coexistencia); false = número nuevo, solo en la API.
+  const [useBusinessApp, setUseBusinessApp] = useState(true);
   const [manual, setManual] = useState({
     code: '',
     waba_id: '',
@@ -138,8 +141,8 @@ export default function WhatsAppSettingsTab() {
     setConnecting(true);
     try {
       await crmApi.completeWhatsAppEmbeddedSignup({
+        coexistence: useBusinessApp,
         ...payload,
-        coexistence: true,
       });
       toast.success('WhatsApp Cloud API conectado');
       loadWa();
@@ -195,11 +198,13 @@ export default function WhatsAppSettingsTab() {
           config_id: waStatus.embedded_signup_config_id,
           response_type: 'code',
           override_default_response_type: true,
-          extras: {
-            setup: {},
-            featureType: 'whatsapp_business_app_onboarding',
-            sessionInfoVersion: '3',
-          },
+          // Embedded Signup v4 (v2 y v3 los retiró Meta el 15-oct-2026): la
+          // versión la fija la configuración de "Facebook Login for Business"
+          // (embedded_signup_config_id), así que ya no se envía
+          // sessionInfoVersion. featureType solo para coexistencia.
+          extras: useBusinessApp
+            ? { setup: {}, featureType: 'whatsapp_business_app_onboarding' }
+            : { setup: {} },
         }
       );
     } catch (err) {
@@ -357,18 +362,25 @@ export default function WhatsAppSettingsTab() {
           <div className="p-5 bg-white border border-gray-200 rounded-xl space-y-4">
             <div className="flex items-center gap-2">
               <WhatsAppIcon className="w-5 h-5 text-green-600" />
-              <h2 className="font-semibold text-gray-800 text-sm">Conectar WhatsApp (coexistencia)</h2>
+              <h2 className="font-semibold text-gray-800 text-sm">Conectar WhatsApp</h2>
             </div>
-            <p className="text-xs text-gray-500">
-              El número sigue usable en WhatsApp Business App. Pitbox envía plantillas y recibe mensajes por Cloud API.
-            </p>
+            <div className="space-y-1.5 text-xs text-gray-700">
+              <label className="flex items-start gap-2">
+                <input type="radio" name="wa-mode" className="mt-0.5" checked={useBusinessApp} onChange={() => setUseBusinessApp(true)} />
+                <span><strong>Mi número ya está en WhatsApp Business (celular).</strong> Se sigue usando en el celular y además Pitbox envía y recibe por la API (coexistencia, se conecta con QR).</span>
+              </label>
+              <label className="flex items-start gap-2">
+                <input type="radio" name="wa-mode" className="mt-0.5" checked={!useBusinessApp} onChange={() => setUseBusinessApp(false)} />
+                <span><strong>Número nuevo o que no está en ninguna app de WhatsApp.</strong> Queda solo en Pitbox; Meta lo verifica con un código por SMS o llamada.</span>
+              </label>
+            </div>
             <button
               type="button"
               onClick={handleEmbeddedSignup}
               disabled={connecting}
               className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg"
             >
-              {connecting ? 'Conectando…' : 'Abrir Embedded Signup (QR)'}
+              {connecting ? 'Conectando…' : 'Conectar con Meta'}
             </button>
 
             <form onSubmit={handleTokenSubmit} className="pt-3 border-t border-gray-100 space-y-3">
