@@ -207,7 +207,9 @@ export default function DianConfigPage() {
   }
 
   async function handleUseThisTechnicalKey(range) {
-    if (range.matchedResolutionId && range.matchedDocumentType && range.matchedDocumentType !== 'invoice') {
+    // Con resolución identificada (también de factura: cada rango tiene su
+    // clave, p. ej. una por sede), la llave se guarda en ESA resolución.
+    if (range.matchedResolutionId) {
       try {
         await updateDianResolution(range.matchedResolutionId, { technical_key: range.technicalKey });
         showToast('Llave técnica guardada en la resolución correspondiente');
@@ -830,14 +832,26 @@ export default function DianConfigPage() {
                     <option value="false">Producción</option>
                   </select>
                 </Field>
+                {/* Factura: cada resolución (rango) que da la DIAN trae su propia
+                    clave técnica, p. ej. una por sede; al enviar se usa la de la
+                    resolución y, si está vacía, la global de Configuración.
+                    Nómina no usa clave técnica (su CUNE va con el PIN de nómina). */}
+                {resForm.document_type === 'invoice' && (
+                  <Field label="Llave Técnica de esta resolución"
+                    hint="Cada numeración que autoriza la DIAN tiene su propia clave técnica (por ejemplo, una por sede). Escríbala aquí si es distinta a la de DIAN → Configuración; vacío = usa la global. Se consulta con «Consultar rangos DIAN».">
+                    <input type="password" className={inputCls} value={resForm.technical_key}
+                      placeholder={resForm._technical_key_set ? 'Ya configurada — dejar vacío para no cambiar' : 'Clave técnica de esta numeración'}
+                      onChange={e => setResForm(p => ({ ...p, technical_key: e.target.value }))} />
+                  </Field>
+                )}
                 {resForm.document_type !== 'invoice' && (
                   <>
-                    <Field label="Llave Técnica propia (opcional)"
+                    {!['payroll', 'payroll_adjustment'].includes(resForm.document_type) && <Field label="Llave Técnica propia (opcional)"
                       hint="Solo si la DIAN te dio una habilitación separada para este tipo de documento (ej. Documento Soporte) — su clave técnica NO es la misma que la de Facturación Electrónica DIAN → Configuración. Déjalo vacío para usar la llave técnica global.">
                       <input type="password" className={inputCls} value={resForm.technical_key}
                         placeholder={resForm._technical_key_set ? 'Ya configurada — dejar vacío para no cambiar' : 'Clave técnica de esta habilitación'}
                         onChange={e => setResForm(p => ({ ...p, technical_key: e.target.value }))} />
-                    </Field>
+                    </Field>}
                     <Field label="TestSetId propio (opcional)"
                       hint="Set de pruebas de esta habilitación específica, si es distinto al global.">
                       <input className={inputCls} value={resForm.test_set_id}
