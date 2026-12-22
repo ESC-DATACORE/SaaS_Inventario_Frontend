@@ -174,13 +174,14 @@ const FETCHERS = {
   receipt: (id) => posTicketsAPI.receipt(id),
   payment: (id) => posTicketsAPI.payment(id),
   cash_session: (id) => posTicketsAPI.cashSession(id),
+  advance: (id) => posTicketsAPI.advance(id),
 };
-const AUTO_FLAGS = { sale: 'auto_sale', receipt: 'auto_receipt', payment: 'auto_receipt', cash_session: 'auto_cash_session' };
+const AUTO_FLAGS = { sale: 'auto_sale', receipt: 'auto_receipt', payment: 'auto_receipt', cash_session: 'auto_cash_session', advance: 'auto_receipt' };
 
 /**
  * Pide la tirilla al backend y la imprime con la configuración de este equipo.
  *
- * @param {'sale'|'receipt'|'payment'|'cash_session'} kind
+ * @param {'sale'|'receipt'|'payment'|'cash_session'|'advance'} kind
  * @param {string} id  id de la venta, del recibo, del pago (payment_id) o de la caja
  * @param {object} opts
  * @param {string} opts.tenantId

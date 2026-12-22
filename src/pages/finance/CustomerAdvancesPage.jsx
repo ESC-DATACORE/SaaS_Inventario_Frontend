@@ -28,7 +28,9 @@ import Pagination from '../../components/common/Pagination';
 import useUrlPageSync from '../../hooks/useUrlPageSync';
 import { getPreferredPageSize } from '../../utils/pageSize';
 import useIsManagement from '../../hooks/useIsManagement';
-import { MoreVertical, Eye, Undo2, ArrowLeftRight, Ban } from 'lucide-react';
+import { MoreVertical, Eye, Undo2, ArrowLeftRight, Ban, FileText, Printer } from 'lucide-react';
+import useAuthStore from '../../store/authStore';
+import { openAdvancePdf, printAdvanceTicket, posPrinterEnabled } from '../../utils/advanceReceipt';
 
 const isCashMethod = (method) => /efectivo|cash/i.test(method || 'Efectivo');
 
@@ -49,6 +51,8 @@ const formatDate = (date) => {
 };
 
 const CustomerAdvancesPage = () => {
+  const tenantId = useAuthStore((s) => s.user?.tenant_id);
+  const posEnabled = posPrinterEnabled(tenantId);
   const [loading, setLoading] = useState(true);
   const [advances, setAdvances] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -369,6 +373,8 @@ const CustomerAdvancesPage = () => {
                             }
                             items={[
                               { label: expandedId === adv.id ? 'Ocultar detalle' : 'Ver detalle', icon: Eye, onClick: () => toggleDetail(adv) },
+                              { label: 'Comprobante (PDF)', icon: FileText, onClick: () => openAdvancePdf(adv.id) },
+                              posEnabled && { label: 'Imprimir tirilla', icon: Printer, onClick: () => printAdvanceTicket(adv.id, tenantId) },
                               canManage && adv.status === 'active' && parseFloat(adv.balance) > 0 && {
                                 label: 'Devolver', icon: Undo2, onClick: () => openRefund(adv), className: 'text-orange-700',
                               },

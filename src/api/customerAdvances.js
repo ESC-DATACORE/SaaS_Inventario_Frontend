@@ -19,6 +19,9 @@ export const customerAdvancesAPI = {
   // Detalle de un anticipo + aplicaciones (drill-down)
   getById: (id) => api.get(`/customer-advances/${id}`),
 
+  // Comprobante para el cliente (PDF media carta)
+  getPdf: (id) => api.get(`/customer-advances/${id}/pdf`, { responseType: 'blob' }),
+
   // Registrar un anticipo nuevo
   create: (data) => api.post('/customer-advances', data),
 

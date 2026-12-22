@@ -12,10 +12,13 @@ import NumericInput from '../inputs/NumericInput';
 import BankAccountSelect from '../accounting/BankAccountSelect';
 import ProjectSelect from '../projects/ProjectSelect';
 import { toLocalDateString } from '../../utils/formatters';
+import useAuthStore from '../../store/authStore';
+import { offerAdvanceReceipt } from '../../utils/advanceReceipt';
 
 const METHODS = ['Efectivo', 'Transferencia', 'Tarjeta de Crédito', 'Tarjeta de Débito', 'Cheque'];
 
 const RegisterAdvanceModal = ({ isOpen, onClose, onSuccess, presetCustomer = null, presetProject = null }) => {
+  const tenantId = useAuthStore((st) => st.user?.tenant_id);
   // Anticipo de un proyecto: las facturas parciales lo amortizan (módulo Proyectos).
   const [projectId, setProjectId] = useState(presetProject?.id || null);
   const [customer, setCustomer] = useState(presetCustomer);
@@ -76,7 +79,7 @@ const RegisterAdvanceModal = ({ isOpen, onClose, onSuccess, presetCustomer = nul
 
     setSaving(true);
     try {
-      await customerAdvancesAPI.create({
+      const res = await customerAdvancesAPI.create({
         customer_id: customer.id,
         amount: parseFloat(amount),
         method,
@@ -87,8 +90,10 @@ const RegisterAdvanceModal = ({ isOpen, onClose, onSuccess, presetCustomer = nul
         project_id: projectId || undefined,
       });
       toast.success('Anticipo registrado exitosamente');
-      onSuccess?.();
+      onSuccess?.(res.data?.data);
       onClose();
+      // Comprobante para el cliente (tirilla automática o PDF).
+      offerAdvanceReceipt(res.data?.data, tenantId);
     } catch (error) {
       toast.error(error.response?.data?.message || 'Error registrando el anticipo');
     } finally {
