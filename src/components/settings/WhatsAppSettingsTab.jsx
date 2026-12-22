@@ -277,6 +277,16 @@ export default function WhatsAppSettingsTab() {
                   {waStatus.own_display_phone || waStatus.own_phone_number_id}
                   {waStatus.wa_coexistence ? ' · Coexistencia activa' : ''}
                 </p>
+                {waStatus.business_portfolio?.name && (
+                  <p className="text-xs text-green-700">
+                    Portafolio de Meta: <span className="font-medium">{waStatus.business_portfolio.name}</span>
+                    {waStatus.business_portfolio.verification_status && (
+                      waStatus.business_portfolio.verification_status === 'verified'
+                        ? ' · Verificado'
+                        : ' · Sin verificar (Meta limita los envíos hasta verificarlo)'
+                    )}
+                  </p>
+                )}
                 {!waStatus.wa_coexistence && (
                   <p className="text-xs text-amber-700">
                     Sin coexistencia: el número está solo en la API de la nube y la app WhatsApp Business del celular no puede usarlo.

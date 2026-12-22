@@ -22,7 +22,11 @@ const TIPOS_DOC_BASICOS = [
 
 const inputCls = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-graphite-2 dark:border-white/10 dark:text-gray-100";
 
-export default function RuntConsultaModal({ placa: placaProp = '', onConfirm, onClose }) {
+// mode='vin': consulta por VIN / número de chasis (moto nueva sin placa ni
+// propietario, p. ej. al venderla). Por defecto: placa + documento del dueño.
+export default function RuntConsultaModal({ placa: placaProp = '', vin: vinProp = '', mode = 'placa', onConfirm, onClose }) {
+  const byVin = mode === 'vin';
+  const [vin,          setVin]          = useState(String(vinProp || '').toUpperCase().replace(/[^A-Z0-9]/g, ''));
   const [placa,        setPlaca]        = useState(placaProp.toUpperCase());
   const [documento,    setDocumento]    = useState('');
   const [tipoDoc,      setTipoDoc]      = useState('C');
@@ -72,8 +76,12 @@ export default function RuntConsultaModal({ placa: placaProp = '', onConfirm, on
 
   /* ── Consultar ─────────────────────────────────────────────── */
   const handleConsultar = async () => {
-    if (!placa.trim())        return setError('Ingresa la placa del vehículo');
-    if (!documento.trim())    return setError('Ingresa el número de documento del propietario');
+    if (byVin) {
+      if (vin.length < 3)     return setError('Ingresa el VIN o número de chasis');
+    } else {
+      if (!placa.trim())      return setError('Ingresa la placa del vehículo');
+      if (!documento.trim())  return setError('Ingresa el número de documento del propietario');
+    }
     if (!captchaText.trim())  return setError('Ingresa el texto del CAPTCHA');
     if (!captchaId)           return setError('El CAPTCHA no está listo. Recárgalo.');
 
@@ -82,7 +90,11 @@ export default function RuntConsultaModal({ placa: placaProp = '', onConfirm, on
     setErrorHint('');
 
     try {
-      const res = await axios.post('/workshop/vehicles/runt/consultar', {
+      const res = await axios.post('/workshop/vehicles/runt/consultar', byVin ? {
+        vin,
+        captcha:        captchaText.trim(),
+        idLibreCaptcha: captchaId,
+      } : {
         placa:          placa.toUpperCase().trim(),
         documento:      documento.trim(),
         tipoDocumento:  tipoDoc,
@@ -97,8 +109,12 @@ export default function RuntConsultaModal({ placa: placaProp = '', onConfirm, on
       const msg = err.response?.data?.message || 'Error consultando el RUNT. Se ha cargado un nuevo CAPTCHA.';
       setError(msg);
 
-      if (status === 404) {
+      if (status === 404 && byVin) {
+        setErrorHint('Verifica el VIN / chasis. La moto debe estar inscrita en el RUNT por el importador o ensambladora.');
+      } else if (status === 404) {
         setErrorHint('Verifica que la placa y el número de documento correspondan al propietario registrado en el RUNT.');
+      } else if (status === 422 && byVin) {
+        setErrorHint('RUNT reporta este mismo mensaje tanto para un CAPTCHA mal digitado como para un VIN incorrecto. Revisa ambos antes de reintentar.');
       } else if (status === 422) {
         setErrorHint('RUNT reporta este mismo mensaje tanto para un CAPTCHA mal digitado como para una placa o documento incorrectos. Revisa los tres campos antes de reintentar.');
       } else {
@@ -121,7 +137,9 @@ export default function RuntConsultaModal({ placa: placaProp = '', onConfirm, on
         <div className="flex items-center justify-between px-5 py-4 bg-gray-900 text-white">
           <div>
             <p className="font-semibold text-sm">🔎 Consultar RUNT</p>
-            {placa && <p className="text-xs text-gray-400 mt-0.5">Placa: <span className="font-mono font-bold text-white">{placa}</span></p>}
+            {byVin
+              ? <p className="text-xs text-gray-400 mt-0.5">Por VIN / número de chasis</p>
+              : placa && <p className="text-xs text-gray-400 mt-0.5">Placa: <span className="font-mono font-bold text-white">{placa}</span></p>}
           </div>
           <button onClick={onClose} className="text-gray-400 hover:text-white transition">
             <X size={20} />
@@ -131,6 +149,21 @@ export default function RuntConsultaModal({ placa: placaProp = '', onConfirm, on
         {/* Body */}
         <div className="p-5 space-y-4">
 
+          {byVin ? (
+            <div>
+              <label className="text-xs text-gray-500 block mb-1 dark:text-gray-400">VIN o número de chasis *</label>
+              <input
+                type="text"
+                value={vin}
+                onChange={e => setVin(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                placeholder="Ej: LXYJCNL01P0123456"
+                maxLength={17}
+                className={`${inputCls} font-mono uppercase tracking-wider`}
+                autoFocus
+                onKeyDown={e => e.key === 'Enter' && handleConsultar()}
+              />
+            </div>
+          ) : (<>
           {/* Aviso privacidad */}
           <div className="bg-blue-50 border border-blue-100 rounded-lg px-3 py-2 text-xs text-blue-700 dark:bg-blue-900/30 dark:border-blue-800/40 dark:text-blue-300">
             🔒 El documento del propietario <strong>no se almacena</strong> — solo se usa para esta consulta.
@@ -171,6 +204,8 @@ export default function RuntConsultaModal({ placa: placaProp = '', onConfirm, on
               />
             </div>
           </div>
+
+          </>)}
 
           {/* CAPTCHA */}
           <div>

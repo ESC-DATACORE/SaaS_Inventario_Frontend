@@ -77,6 +77,8 @@ export const workOrdersApi = {
   // Conductor distinto al propietario: la OT se factura a su nombre (null = al propietario).
   setDriver: (id, driverCustomerId) => axios.patch(`/workshop/work-orders/${id}/driver`, { driver_customer_id: driverCustomerId || null }),
   setBillTo: (id, customerId) => axios.patch(`/workshop/work-orders/${id}/bill-to`, { bill_to_customer_id: customerId || null }),
+  // Cobro dividido: quién paga la línea ('customer' | 'third_party'; null = regla del tipo de orden).
+  setItemPayer: (id, itemId, paidBy) => axios.patch(`/workshop/work-orders/${id}/items/${itemId}/paid-by`, { paid_by: paidBy ?? null }),
   // Reversar OT bloqueada (solo admin) -- requiere conexión, no pasa por el
   // wrapper offline: anular un documento/factura no debe quedar en cola.
   revertStatus: (id, data) => axios.post(`/workshop/work-orders/${id}/revert-status`, data),

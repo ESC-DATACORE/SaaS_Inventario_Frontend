@@ -43,6 +43,13 @@
     <script>
       (function () {
         try {
+          // Enlaces con barra doble (QR de desprendibles ya impresos cuando
+          // FRONTEND_URL terminaba en "/": ".com//ot/<token>"). En el celular
+          // esa ruta caía en el inicio; se corrige y se recarga la ruta buena.
+          if (location.pathname.indexOf('//') !== -1) {
+            location.replace(location.pathname.replace(/\/{2,}/g, '/') + location.search + location.hash);
+            return;
+          }
           if (location.pathname !== '/' && location.pathname !== '/bienvenida') return;
           var t = localStorage.getItem('token');
           if (!t) return;

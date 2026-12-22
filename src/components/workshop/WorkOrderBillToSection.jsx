@@ -12,6 +12,7 @@ import { workOrdersApi } from '../../api/workshop';
 import Combobox, { HighlightMatch } from '../common/Combobox';
 import { customerLabel } from './WorkOrderDriverSection';
 import { confirmDialog } from '../../utils/dialogs';
+import { splitWorkOrder } from '../../utils/workOrderPayer';
 
 export default function WorkOrderBillToSection({ order, onChanged }) {
   const [claim, setClaim] = useState(order?.warranty_claim_number || '');
@@ -119,7 +120,14 @@ export default function WorkOrderBillToSection({ order, onChanged }) {
       <p className="mt-1 font-semibold text-violet-950 dark:text-violet-100">{customerLabel(order.bill_to) || 'Tercero'}</p>
       {order.bill_to?.tax_id && <p className="text-xs text-violet-700/80">NIT: {order.bill_to.tax_id}</p>}
       <p className="text-[11px] text-violet-700/80 dark:text-violet-300/80">
-        La remisión/factura sale a su nombre; la OT y el historial siguen siendo del cliente.
+        {(() => {
+          const split = splitWorkOrder(order);
+          if (split.isSplit) return `Cobro dividido: paga las líneas marcadas a su nombre (${split.thirdParty.length}) en una remisión aparte; el resto lo paga el cliente. La OT y el historial siguen siendo del cliente.`;
+          if (order.order_type?.third_party_scope && order.order_type.third_party_scope !== 'all') {
+            return `Paga ${order.order_type.third_party_scope === 'labor' ? 'la mano de obra y los servicios' : 'los repuestos'}; el resto lo paga el cliente (cada línea se puede cambiar). La OT y el historial siguen siendo del cliente.`;
+          }
+          return 'La remisión/factura sale a su nombre; la OT y el historial siguen siendo del cliente.';
+        })()}
       </p>
       {editing && picker}
       <div className="mt-2 flex items-center gap-2">

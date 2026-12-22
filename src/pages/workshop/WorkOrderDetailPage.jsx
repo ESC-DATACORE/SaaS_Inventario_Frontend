@@ -44,6 +44,7 @@ import Modal from '../../components/common/Modal';
 import { workOrderTypesApi } from '../../api/workOrderTypes';
 import PendingBillingModal, { PendingBillingNotice } from '../../components/sales/PendingBillingModal';
 import { fetchOtherPending } from '../../components/sales/PendingBillingPanel';
+import { splitWorkOrder, itemPayer, defaultPayer } from '../../utils/workOrderPayer';
 
 const STATUS_FLOW = ['recibido', 'en_proceso', 'en_espera', 'listo', 'por_retirar', 'entregado'];
 
@@ -113,8 +114,28 @@ export default function WorkOrderDetailPage() {
   // A nombre de quién sale el documento: el conductor si la OT tiene uno
   // distinto al propietario (ver WorkOrderDriverSection).
   // Orden: tercero del tipo de orden (garantía SYM) > conductor > propietario.
-  const billToId = order?.bill_to_customer_id || order?.driver_customer_id || order?.customer_id || null;
-  const billTo = order?.bill_to_customer_id ? order?.bill_to : (order?.driver_customer_id ? order?.driver : order?.customer);
+  // Cobro dividido (tipo de orden con tercero que paga solo una parte): el
+  // documento principal sale al cliente y la parte del tercero en una
+  // remisión aparte. Si el tercero paga todo, sale a su nombre como siempre.
+  const payerSplit = splitWorkOrder(order);
+  const mainToThirdParty = !!order?.bill_to_customer_id && payerSplit.mainIsThirdParty;
+  const billToId = (mainToThirdParty ? order?.bill_to_customer_id : null) || order?.driver_customer_id || order?.customer_id || null;
+  const billTo = mainToThirdParty ? order?.bill_to : (order?.driver_customer_id ? order?.driver : order?.customer);
+  const thirdPartyName = order?.bill_to ? (order.bill_to.business_name || [order.bill_to.first_name, order.bill_to.last_name].filter(Boolean).join(' ')) : 'el tercero';
+  const [savingPayerId, setSavingPayerId] = useState(null);
+  // Cambia quién paga la línea; si vuelve a lo que dice el tipo, se guarda null.
+  const toggleItemPayer = async (item) => {
+    const next = itemPayer(item, order) === 'third_party' ? 'customer' : 'third_party';
+    setSavingPayerId(item.id);
+    try {
+      await workOrdersApi.setItemPayer(order.id, item.id, next === defaultPayer(item, order) ? null : next);
+      await fetchOrder(id);
+    } catch (e) {
+      toast.error(e?.response?.data?.message || 'No se pudo cambiar quién paga la línea');
+    } finally {
+      setSavingPayerId(null);
+    }
+  };
 
   // Reversar estado (solo admin) — OT bloqueada en 'listo'/'entregado'
   const [showRevertModal, setShowRevertModal] = useState(false);
@@ -546,7 +567,7 @@ export default function WorkOrderDetailPage() {
     setGenCreditDays(Number(billTo?.payment_terms) > 0 ? Number(billTo.payment_terms) : 30);
     setGenPickedUp(false);
     // Cobro a un tercero (garantía SYM): remisión, que luego se agrupa en la factura del mes.
-    setGenDocPreset(order?.bill_to_customer_id ? 'remision' : null);
+    setGenDocPreset(mainToThirdParty ? 'remision' : null);
     if (!isQuickFlow() && billToId) {
       setGeneratingSale(true);
       const found = await fetchOtherPending(billToId, { excludeWorkOrderId: order.id, allowDisabled: true });
@@ -584,6 +605,9 @@ export default function WorkOrderDetailPage() {
       lastGenRef.current = null;
       if (result?.receipts?.length) {
         toast.success(`Pago registrado: ${result.receipts.map((r) => r.receipt_number).join(', ')}`);
+      }
+      if (result?.third_party_sale) {
+        toast.success(`Remisión al tercero ${result.third_party_sale.sale_number} (${result.third_party_sale.customer_name})`);
       }
       if (advance_applications?.length && result?.sale_id) {
         try {
@@ -917,6 +941,19 @@ export default function WorkOrderDetailPage() {
               Rechazado por el cliente
             </span>
           )}
+          {order.bill_to_customer_id && !isRejected && (() => {
+            const payer = itemPayer(item, order);
+            const canChange = !order.sale_id && order.status !== 'cancelado' && !hidePrices;
+            const label = payer === 'third_party' ? `Paga ${thirdPartyName}` : 'Paga el cliente';
+            const cls = `text-xs px-1.5 py-0.5 rounded font-medium ${payer === 'third_party' ? 'bg-violet-100 text-violet-700' : 'bg-gray-100 text-gray-700'}`;
+            return canChange ? (
+              <button type="button" disabled={savingPayerId === item.id} onClick={() => toggleItemPayer(item)}
+                title={`Clic para cambiar: ${payer === 'third_party' ? 'que la pague el cliente' : `que la pague ${thirdPartyName}`}${item.paid_by ? ' (cambiada a mano)' : ' (regla del tipo de orden)'}`}
+                className={`${cls} hover:ring-1 hover:ring-violet-300 disabled:opacity-50`}>
+                {label}{item.paid_by ? ' ✎' : ''}
+              </button>
+            ) : <span className={cls}>{label}</span>;
+          })()}
           {item.commission_category && (
             <span className="text-xs px-1.5 py-0.5 rounded font-medium bg-teal-100 text-teal-700">
               {item.commission_category.name} · {item.commission_category.default_percentage}%
@@ -2441,6 +2478,25 @@ export default function WorkOrderDetailPage() {
               </div>
             )}
 
+            {/* Cobro dividido: remisión al tercero con su parte */}
+            {order.third_party_sale && (
+              <div className="bg-violet-50 border border-violet-200 rounded-xl p-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <CheckCircle size={15} className="text-violet-600" />
+                  <h2 className="font-semibold text-sm text-violet-800">Remisión al tercero</h2>
+                </div>
+                <p className="text-sm font-mono font-bold text-violet-700">{order.third_party_sale.sale_number}</p>
+                <p className="text-xs text-violet-600 mt-0.5">
+                  {order.third_party_sale.customer_name}{!hidePrices && <> · {COP(order.third_party_sale.total_amount)}</>}
+                  {order.third_party_sale.status === 'cancelled' && ' · anulada'}
+                </p>
+                <button onClick={() => navigate(`/sales/${order.third_party_sale.id}`)}
+                  className="mt-2 text-xs text-violet-700 underline hover:text-violet-900">
+                  Ver remisión →
+                </button>
+              </div>
+            )}
+
             {/* ── Control de calidad (previo a la entrega) ── */}
             <div className="bg-white dark:bg-graphite border border-gray-100 dark:border-white/10 rounded-xl p-4">
               <div className="flex items-center gap-2 mb-3">
@@ -2800,28 +2856,39 @@ export default function WorkOrderDetailPage() {
         loading={generatingSale}
         title={isQuickFlow() ? 'Facturar ya' : 'Generar documento de la OT'}
         confirmLabel={isQuickFlow() ? '✓ Facturar' : '✓ Generar documento'}
-        saleTotal={Math.max(0, Math.round((parseFloat(order?.total_amount || 0) - parseFloat(order?.paid_amount || 0)) * 100) / 100)}
-        totalLabel={parseFloat(order?.paid_amount || 0) > 0
-          ? `Saldo por cobrar (total ${COP(order?.total_amount)} − abonos ${COP(order?.paid_amount)})`
-          : 'Total de la OT'}
+        saleTotal={Math.max(0, Math.round(((payerSplit.isSplit ? payerSplit.customerShare : parseFloat(order?.total_amount || 0)) - parseFloat(order?.paid_amount || 0)) * 100) / 100)}
+        totalLabel={payerSplit.isSplit
+          ? (parseFloat(order?.paid_amount || 0) > 0
+            ? `Saldo del cliente (su parte ${COP(payerSplit.customerShare)} − abonos ${COP(order?.paid_amount)})`
+            : 'Parte que paga el cliente')
+          : parseFloat(order?.paid_amount || 0) > 0
+            ? `Saldo por cobrar (total ${COP(order?.total_amount)} − abonos ${COP(order?.paid_amount)})`
+            : 'Total de la OT'}
         currentDocType={genDocPreset}
-        defaultPaymentType={order?.bill_to_customer_id ? 'credit' : 'full'}
+        defaultPaymentType={mainToThirdParty ? 'credit' : 'full'}
         defaultCreditDays={genCreditDays}
         customerId={enabledModules?.includes('receivables') ? billToId : null}
         canCreateAdvance={false}
         allowCredit={!!billToId && String(billTo?.tax_id || '').trim() !== '222222222222'}
       >
         {billTo && (
-          <p className={`text-sm rounded-lg px-3 py-2 ${order?.bill_to_customer_id ? 'bg-violet-50 text-violet-800 border border-violet-200' : order?.driver_customer_id ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-gray-600'}`}>
+          <p className={`text-sm rounded-lg px-3 py-2 ${mainToThirdParty ? 'bg-violet-50 text-violet-800 border border-violet-200' : order?.driver_customer_id ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'text-gray-600'}`}>
             A nombre de: <span className="font-semibold">{billTo.business_name || [billTo.first_name, billTo.last_name].filter(Boolean).join(' ')}</span>
-            {order?.bill_to_customer_id && (
+            {mainToThirdParty && (
               <span className="block text-xs">
                 Cobro a un tercero (el vehículo es de {order.customer ? (order.customer.business_name || [order.customer.first_name, order.customer.last_name].filter(Boolean).join(' ')) : 'otra persona'}
                 {order.driver_customer_id && order.driver ? `; lo trae ${order.driver.business_name || [order.driver.first_name, order.driver.last_name].filter(Boolean).join(' ')}` : ''})
                 {order.warranty_claim_number ? ` · Reclamación ${order.warranty_claim_number}` : ' · sin número de reclamación'}
               </span>
             )}
-            {!order?.bill_to_customer_id && order?.driver_customer_id && <span className="block text-xs">Conductor (el vehículo es de {order.customer ? (order.customer.business_name || [order.customer.first_name, order.customer.last_name].filter(Boolean).join(' ')) : 'otra persona'})</span>}
+            {!mainToThirdParty && order?.driver_customer_id && <span className="block text-xs">Conductor (el vehículo es de {order.customer ? (order.customer.business_name || [order.customer.first_name, order.customer.last_name].filter(Boolean).join(' ')) : 'otra persona'})</span>}
+          </p>
+        )}
+        {payerSplit.isSplit && (
+          <p className="text-sm rounded-lg px-3 py-2 bg-violet-50 text-violet-800 border border-violet-200">
+            Cobro dividido: además sale una <span className="font-semibold">remisión a crédito a {thirdPartyName}</span> por{' '}
+            <span className="font-semibold">{COP(payerSplit.thirdPartyShare)}</span> ({payerSplit.thirdParty.length} línea{payerSplit.thirdParty.length === 1 ? '' : 's'}
+            {order?.warranty_claim_number ? ` · Reclamación ${order.warranty_claim_number}` : ''}). Se agrupa en la factura del mes desde "Pendientes por facturar".
           </p>
         )}
         {taxConfig?.aiu?.enabled && (

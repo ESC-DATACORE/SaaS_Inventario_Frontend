@@ -48,7 +48,11 @@ export default function QuickStockModal({ product, user, onClose, onSuccess }) {
   };
 
   const qty = parseFloat(quantity);
-  const currentStock = parseFloat(product.current_stock ?? 0);
+  // Empresas con varias bodegas: el ajuste se registra en la bodega de la sede
+  // activa (el backend la asigna), así que el stock que cuenta es el de esa bodega.
+  const hereWarehouse = product.stock_by_warehouse?.warehouses?.find((w) => w.here) || null;
+  const totalStock = parseFloat(product.current_stock ?? 0);
+  const currentStock = hereWarehouse ? parseFloat(hereWarehouse.qty ?? 0) : totalStock;
   const projectedStock = type === 'entrada'
     ? currentStock + (qty || 0)
     : currentStock - (qty || 0);
@@ -59,7 +63,7 @@ export default function QuickStockModal({ product, user, onClose, onSuccess }) {
   const costValid = type === 'salida' || (!isNaN(cost) && cost > 0);
   // Misma fórmula que createMovement (movements.controller.js) para que la vista previa coincida.
   const projectedAvgCost = type === 'entrada' && qty > 0 && costValid
-    ? (projectedStock > 0 ? ((currentStock * currentAvgCost) + (qty * cost)) / projectedStock : cost)
+    ? (totalStock + qty > 0 ? ((totalStock * currentAvgCost) + (qty * cost)) / (totalStock + qty) : cost)
     : null;
 
   // Con motivo "compra" y margen configurado, el backend recalcula el precio de venta sobre este costo
@@ -146,6 +150,12 @@ export default function QuickStockModal({ product, user, onClose, onSuccess }) {
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Ajuste rápido de stock</h2>
             <p className="text-sm text-gray-500 dark:text-gray-500 truncate">{product.name}</p>
+            {hereWarehouse && (
+              <p className="text-xs text-blue-600 dark:text-blue-400 truncate">
+                Bodega: {hereWarehouse.warehouse_name}{hereWarehouse.branch_name ? ` · ${hereWarehouse.branch_name}` : ''}
+                <span className="text-gray-400 dark:text-gray-500"> (total empresa: {totalStock} {product.unit})</span>
+              </p>
+            )}
           </div>
           <button
             onClick={onClose}
@@ -162,7 +172,7 @@ export default function QuickStockModal({ product, user, onClose, onSuccess }) {
           {/* Stock actual + proyección */}
           <div className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-graphite-2 rounded-xl">
             <div className="text-center flex-1">
-              <p className="text-xs text-gray-500 dark:text-gray-500 mb-0.5">Stock actual</p>
+              <p className="text-xs text-gray-500 dark:text-gray-500 mb-0.5">{hereWarehouse ? 'Stock en la bodega' : 'Stock actual'}</p>
               <p className="text-xl font-bold text-gray-900 dark:text-gray-100">{currentStock} <span className="text-sm font-normal text-gray-500 dark:text-gray-500">{product.unit}</span></p>
             </div>
             <div className="text-gray-300 dark:text-gray-600 text-xl">→</div>

@@ -47,6 +47,7 @@ import useWhatsAppPitbox from '../../hooks/useWhatsAppPitbox';
 import useAuthStore from '../../store/authStore';
 import { getPosSettings, printPosDocument } from '../../utils/posPrinting';
 import { SALE_STATUS_LABELS, PAYMENT_STATUS_LABELS } from '../../constants/salesStatus';
+import { vehicleDetailsSummary } from '../../components/sales/SaleItemVehicleModal';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 
@@ -1109,6 +1110,11 @@ export default function SaleDetailPage() {
                               </span>
                             ) : (
                               <div className="text-xs text-gray-500">{item.product_sku}</div>
+                            )}
+                            {item.vehicle_details && (
+                              <div className="mt-1 text-xs text-gray-700 bg-blue-50 border border-blue-100 rounded px-2 py-1">
+                                {vehicleDetailsSummary(item.vehicle_details)}
+                              </div>
                             )}
                           </td>
                           <td className="px-4 py-3 text-right text-sm">{formatQuantity(item.quantity)}</td>

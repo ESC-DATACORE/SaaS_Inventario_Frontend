@@ -13,7 +13,14 @@ import { confirmDialog } from '../../utils/dialogs';
 
 const apiMsg = (e, fallback) => e?.response?.data?.message || fallback;
 const COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#7c3aed', '#0891b2', '#6b7280'];
-const EMPTY = { name: '', color: COLORS[0], generates_invoice: true, show_customer_signature: true, cost_account_id: '', cost_third_party_id: '', bill_to_customer_id: '', service_conditions: '' };
+const EMPTY = { name: '', color: COLORS[0], generates_invoice: true, show_customer_signature: true, cost_account_id: '', cost_third_party_id: '', bill_to_customer_id: '', third_party_scope: 'all', service_conditions: '' };
+// Qué paga el tercero (cobro dividido): el resto lo paga el cliente.
+const SCOPES = [
+  ['all', 'Todo', 'Toda la OT va en la remisión del tercero.'],
+  ['labor', 'Solo mano de obra y servicios', 'Los repuestos e insumos se le cobran al cliente en su propio documento.'],
+  ['parts', 'Solo repuestos', 'La mano de obra y los servicios se le cobran al cliente.'],
+];
+const scopeLabel = (s) => ({ labor: 'mano de obra y servicios', parts: 'solo repuestos' }[s] || null);
 
 // A quién se cobra una OT del tipo: al cliente, a un tercero (ensambladora) o a nadie.
 const billingMode = (t) => (!t.generates_invoice ? 'none' : ((t.bills_third_party || t.bill_to_customer_id) ? 'third' : 'customer'));
@@ -51,6 +58,7 @@ export default function WorkOrderTypesSettings({ canEdit }) {
         generates_invoice: mode !== 'none',
         bills_third_party: mode === 'third',
         bill_to_customer_id: mode === 'third' ? editing.bill_to_customer_id : null,
+        third_party_scope: mode === 'third' ? (editing.third_party_scope || 'all') : 'all',
       };
       if (editing.id) await workOrderTypesApi.update(editing.id, data);
       else await workOrderTypesApi.create(data);
@@ -100,7 +108,8 @@ export default function WorkOrderTypesSettings({ canEdit }) {
                 <p className="text-xs text-gray-500">
                   {!t.generates_invoice ? 'No genera factura'
                     : (t.bills_third_party || t.bill_to_customer_id)
-                      ? <>Se cobra a un tercero{t.bill_to_customer_name && <> (sugerido: <strong>{t.bill_to_customer_name}</strong>)</>}</>
+                      ? <>Se cobra a un tercero{t.bill_to_customer_name && <> (sugerido: <strong>{t.bill_to_customer_name}</strong>)</>}
+                        {scopeLabel(t.third_party_scope) && <>: {scopeLabel(t.third_party_scope)}; el resto al cliente</>}</>
                       : 'Se cobra al cliente'}
                   {' · '}{t.show_customer_signature ? 'Con firma del cliente' : 'Sin firma del cliente'}
                   {!t.generates_invoice && (
@@ -116,6 +125,7 @@ export default function WorkOrderTypesSettings({ canEdit }) {
                     cost_third_party_id: t.cost_third_party_id || '', cost_third_party_name: t.cost_third_party_name,
                     service_conditions: t.service_conditions || '',
                     bill_to_customer_id: t.bill_to_customer_id || '', bill_to_customer_name: t.bill_to_customer_name,
+                    third_party_scope: t.third_party_scope || 'all',
                     mode: billingMode(t),
                   })} className="text-blue-600 hover:underline">Editar</button>
                   <button type="button" disabled={busy}
@@ -176,6 +186,26 @@ export default function WorkOrderTypesSettings({ canEdit }) {
                 </label>
               ))}
             </fieldset>
+
+            {editing.mode === 'third' && (
+              <fieldset className="space-y-1.5 pl-6">
+                <legend className="text-sm font-medium text-gray-800 mb-1">¿Qué paga el tercero?</legend>
+                {SCOPES.map(([value, label, help]) => (
+                  <label key={value} className="flex items-start gap-2 text-sm">
+                    <input type="radio" name="third_party_scope" className="mt-0.5" checked={(editing.third_party_scope || 'all') === value}
+                      onChange={() => setEditing({ ...editing, third_party_scope: value })} />
+                    <span>
+                      <span className="font-medium text-gray-800">{label}</span>
+                      <span className="block text-xs text-gray-500">{help}</span>
+                    </span>
+                  </label>
+                ))}
+                <p className="text-[11px] text-gray-400">
+                  Es la regla por defecto: en cada OT se puede cambiar quién paga una línea. Si la OT queda con partes de los dos, al facturar
+                  salen dos documentos: el del cliente (factura o remisión, se cobra en caja) y una remisión a crédito al tercero.
+                </p>
+              </fieldset>
+            )}
 
             {editing.mode === 'third' && (
               <div className="sm:w-1/2">

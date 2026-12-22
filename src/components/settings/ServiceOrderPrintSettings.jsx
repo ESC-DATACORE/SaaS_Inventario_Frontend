@@ -167,6 +167,32 @@ export default function ServiceOrderPrintSettings({ businessConfig, onChange }) 
                 </Field>
               )}
 
+              {settings.claim_stub !== false && (
+                <Field
+                  label="Condiciones del desprendible"
+                  hint="Se imprimen en la parte que se corta y se lleva el cliente, debajo del QR. Acepta las mismas variables. Vacío = sin condiciones en el desprendible."
+                >
+                  <textarea
+                    rows={5}
+                    value={settings.claim_conditions || ''}
+                    onChange={(e) => set('claim_conditions', e.target.value)}
+                    className={`${inputCls} font-mono text-xs`}
+                    maxLength={4000}
+                    placeholder="Ej. Toda reparación tiene garantía de 1 mes en la mano de obra. Si pasados {{dias_bodegaje}} días…"
+                  />
+                  <div className="mt-1 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => set('claim_conditions', (settings.conditions || defaults?.conditions || '').slice(0, 4000))}
+                      className="inline-flex items-center gap-1 text-xs text-blue-600 hover:underline"
+                    >
+                      <RotateCcw size={12} /> Copiar las condiciones de la orden
+                    </button>
+                    <span className="text-xs text-gray-400">{(settings.claim_conditions || '').length}/4000 · entre más texto, más alto el desprendible</span>
+                  </div>
+                </Field>
+              )}
+
               <Toggle
                 checked={settings.pickup_enabled !== false}
                 onChange={(v) => set('pickup_enabled', v)}

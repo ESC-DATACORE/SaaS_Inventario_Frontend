@@ -54,6 +54,7 @@ import toast from 'react-hot-toast';
 import { flagMissing, flagServerErrors } from '../../utils/formErrors';
 import ProductImageViewer from '../../components/products/ProductImageViewer';
 import ComboPickerModal from '../../components/combos/ComboPickerModal';
+import SaleItemVehicleModal, { vehicleDetailsSummary } from '../../components/sales/SaleItemVehicleModal';
 import { groupDocumentItems, newComboGroupId } from '../../components/combos/comboUtils';
 import ProjectSelect from '../../components/projects/ProjectSelect';
 import { confirmDialog } from '../../utils/dialogs';
@@ -210,6 +211,8 @@ function SaleFormPage() {
   const [showBrandDropdown, setShowBrandDropdown] = useState(false);
   // null = según haya datos del vehículo (ver vehicleOpen)
   const [showVehicle, setShowVehicle] = useState(null);
+  // Línea cuya moto vendida se está diligenciando (datos RUNT por VIN/chasis).
+  const [vehicleItemIndex, setVehicleItemIndex] = useState(null);
   const brandSuggestions = useMemo(() => {
     const options = brandsForType(formData.vehicle_type);
     const q = (formData.vehicle_brand ?? '').trim().toLowerCase();
@@ -488,6 +491,7 @@ function SaleFormPage() {
           combo_name: item.combo_name || null,
           combo_quantity: item.combo_quantity != null ? Number(item.combo_quantity) : null,
           combo_show_breakdown: item.combo_show_breakdown,
+          vehicle_details: item.vehicle_details || null,
         }));
         setItems(loadedItems);
       }
@@ -948,6 +952,7 @@ function SaleFormPage() {
           discount_percentage: toInteger(item.discount_percentage),
           tax_percentage: toInteger(item.tax_percentage),
           technician_id: item.technician_id || undefined,
+          vehicle_details: item.vehicle_details || null,
           ...(item.combo_group_id ? {
             combo_id: item.combo_id || null,
             combo_group_id: item.combo_group_id,
@@ -1039,7 +1044,26 @@ function SaleFormPage() {
           {item.has_tax === false && (
             <span className="text-green-600 font-medium">✓ Exento de IVA</span>
           )}
+          {item.item_type !== 'service' && !item.vehicle_details && (
+            <button
+              type="button"
+              onClick={() => setVehicleItemIndex(index)}
+              className="text-blue-600 hover:text-blue-800 hover:underline"
+              title="Venta de moto: consultar en el RUNT por VIN / chasis"
+            >
+              + Datos de la moto (RUNT)
+            </button>
+          )}
         </div>
+        {item.vehicle_details && (
+          <div className="mt-1 text-xs text-gray-700 bg-blue-50 border border-blue-100 rounded px-2 py-1">
+            <span>{vehicleDetailsSummary(item.vehicle_details)}</span>
+            <button type="button" onClick={() => setVehicleItemIndex(index)} className="ml-2 text-blue-600 hover:underline">Editar</button>
+            {toNumber(item.quantity, 0) > 1 && (
+              <span className="block text-amber-700 mt-0.5">Estos datos son de una sola unidad: vende cada moto en su propia línea con cantidad 1.</span>
+            )}
+          </div>
+        )}
       </td>
       <td className="py-1.5 px-2" data-field={`items.${index}.quantity`}>
         <Input
@@ -1985,6 +2009,18 @@ function SaleFormPage() {
           onClose={() => setShowComboPicker(false)}
           onConfirm={handleAddCombo}
         />
+
+        {vehicleItemIndex !== null && items[vehicleItemIndex] && (
+          <SaleItemVehicleModal
+            productName={items[vehicleItemIndex].product_name}
+            value={items[vehicleItemIndex].vehicle_details}
+            onClose={() => setVehicleItemIndex(null)}
+            onSave={(details) => {
+              setItems(prev => prev.map((it, i) => (i === vehicleItemIndex ? { ...it, vehicle_details: details } : it)));
+              setVehicleItemIndex(null);
+            }}
+          />
+        )}
 
         {/* Modal de búsqueda de productos */}
         <Modal

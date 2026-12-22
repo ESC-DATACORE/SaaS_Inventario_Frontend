@@ -1,7 +1,7 @@
 // frontend/src/pages/workshop/WorkshopBoardPage.jsx
 // Tablero del taller dentro del sistema (Taller → Tablero). Solo consulta:
-// el mismo mapa de ocupación del TV, para la sede activa (admin/manager
-// pueden elegir otra). La bahía de una OT se asigna desde la OT.
+// el mismo mapa de ocupación del TV, para la sede activa (quien opera
+// varias sedes elige entre las suyas). La bahía de una OT se asigna desde la OT.
 import { useCallback, useRef, useState } from 'react';
 import Layout from '../../components/layout/Layout';
 import useAuthStore from '../../store/authStore';
@@ -12,9 +12,11 @@ import WorkshopBoardView from '../../components/workshop/board/WorkshopBoardView
 import { unlockAudio, playBoardSound } from '../../utils/boardSounds';
 
 export default function WorkshopBoardPage() {
-  const { token, user } = useAuthStore();
+  const { token } = useAuthStore();
   const { branches, activeBranchId } = useBranchStore();
-  const canPick = ['admin', 'manager', 'super_admin'].includes(user?.role);
+  // Se puede elegir entre las sedes que el usuario opera (el store ya trae
+  // solo esas: el gerente ve sus sedes asignadas, no todas).
+  const canPick = branches.length > 1;
   const [branchId, setBranchId] = useState(activeBranchId);
   const effectiveBranch = canPick ? branchId || activeBranchId : activeBranchId;
   const [soundOn, setSoundOn] = useState(false);
