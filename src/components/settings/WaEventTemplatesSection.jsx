@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import crmApi from '../../api/crm';
+import WaTemplatePackSection from './WaTemplatePackSection';
 
 const keyOf = (t) => (t ? `${t.name}|${t.language}` : '');
 
@@ -119,6 +120,8 @@ export default function WaEventTemplatesSection({ reloadKey = 0 }) {
 
   return (
     <div className="space-y-5">
+      <WaTemplatePackSection onChanged={load} />
+
       <div className="pt-3 border-t border-gray-100 space-y-3">
         <div>
           <p className="text-xs font-medium text-gray-700">Plantillas por mensaje</p>
@@ -139,7 +142,7 @@ export default function WaEventTemplatesSection({ reloadKey = 0 }) {
       <div className="pt-3 border-t border-gray-100 space-y-2">
         <p className="text-xs font-medium text-gray-700">Catálogo de plantillas ({catalog.length})</p>
         {catalog.length === 0 ? (
-          <p className="text-[11px] text-gray-500">Aún no hay plantillas. Créalas en Meta y pulsa “Sincronizar plantillas”.</p>
+          <p className="text-[11px] text-gray-500">Aún no hay plantillas. Usa “Crear plantillas” arriba, o créalas en Meta y pulsa “Sincronizar plantillas”.</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             {catalog.map((t) => <TemplateCard key={keyOf(t)} t={t} usedIn={usedIn(t)} />)}

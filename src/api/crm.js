@@ -83,6 +83,8 @@ const crmApi = {
   listWaTemplates: (params = {}) => api.get('/crm/whatsapp/templates', { params }),
   listWaEventTemplates: () => api.get('/crm/whatsapp/event-templates'),
   setWaEventTemplate: (event, body) => api.put(`/crm/whatsapp/event-templates/${event}`, body),
+  getWaTemplatePack: () => api.get('/crm/whatsapp/template-pack'),
+  createWaTemplatePack: () => api.post('/crm/whatsapp/template-pack', {}, { timeout: 120000 }),
   listWaReminders: (params = {}) => api.get('/crm/whatsapp/reminders', { params }),
   createWaReminder: (data) => api.post('/crm/whatsapp/reminders', data),
   listWaCampaigns: () => api.get('/crm/whatsapp/campaigns'),
