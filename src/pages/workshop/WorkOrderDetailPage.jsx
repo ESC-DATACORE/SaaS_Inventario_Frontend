@@ -928,6 +928,9 @@ export default function WorkOrderDetailPage() {
                 ? 'Línea libre'
                 : item.item_type}
           </span>
+          {(item.product_sku || item.product?.sku) && (
+            <span className="text-xs font-mono text-gray-500 dark:text-gray-400 shrink-0">{item.product_sku || item.product?.sku}</span>
+          )}
           <span className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">
             {item.product_name || item.product?.name}
           </span>
@@ -2104,6 +2107,7 @@ export default function WorkOrderDetailPage() {
                           <div key={i.id} className="flex items-center justify-between py-2 gap-2">
                             <div className="min-w-0">
                               <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">
+                                {(i.product_sku || i.product?.sku) && <span className="mr-1.5 text-xs font-mono font-normal text-gray-500">{i.product_sku || i.product?.sku}</span>}
                                 {i.product_name || i.product?.name}
                               </p>
                               <p className="text-xs text-gray-400 mt-0.5">

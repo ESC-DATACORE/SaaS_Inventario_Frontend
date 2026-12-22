@@ -147,7 +147,7 @@ function ApprovalPanel({ token, items, accent, onResponded, onImageClick }) {
           <li key={item.id} className="flex items-center gap-3 px-5 py-3">
             <ItemThumb src={item.image_url} alt={item.product_name} size="w-10 h-10" onClick={() => onImageClick(item)} />
             <div className="flex-1 min-w-0">
-              <p className={`text-sm font-medium ${checks[item.id] ? 'text-stone-900' : 'text-stone-400 line-through'}`}>{item.product_name}</p>
+              <p className={`text-sm font-medium ${checks[item.id] ? 'text-stone-900' : 'text-stone-400 line-through'}`}>{item.product_sku && <span className="mr-1.5 text-xs font-mono font-normal text-stone-500 no-underline">{item.product_sku}</span>}{item.product_name}</p>
               <p className="text-xs text-stone-500">{parseFloat(item.quantity)} × {COP(item.unit_price)}</p>
             </div>
             <span className={`text-sm font-semibold tabular-nums ${checks[item.id] ? 'text-stone-900' : 'text-stone-400'}`}>{COP(item.total)}</span>
@@ -388,7 +388,7 @@ export default function QuotePublicPage() {
                       <div className="flex items-center gap-3">
                         <ItemThumb src={item.image_url} alt={item.product_name} onClick={() => setViewerItem(item)} />
                         <div>
-                          <p className={`font-medium ${rejected ? 'line-through' : 'text-stone-900'}`}>{item.product_name}</p>
+                          <p className={`font-medium ${rejected ? 'line-through' : 'text-stone-900'}`}>{item.product_sku && <span className="mr-1.5 text-xs font-mono font-normal text-stone-500 no-underline">{item.product_sku}</span>}{item.product_name}</p>
                           <p className="text-xs text-stone-500">
                             {parseFloat(item.discount_percentage) > 0 && `Desc. ${parseFloat(item.discount_percentage)}% · `}
                             {parseFloat(item.tax_percentage) > 0 ? `IVA ${parseFloat(item.tax_percentage)}%` : item.iva_status === 'excluido' ? 'Excluido de IVA' : 'Exento de IVA'}
@@ -416,7 +416,7 @@ export default function QuotePublicPage() {
                 <li key={item.id} className={`flex gap-3 px-4 py-3 ${rejected ? 'text-stone-400' : ''}`}>
                   <ItemThumb src={item.image_url} alt={item.product_name} onClick={() => setViewerItem(item)} />
                   <div className="flex-1 min-w-0">
-                    <p className={`text-sm font-medium ${rejected ? 'line-through' : 'text-stone-900'}`}>{item.product_name}</p>
+                    <p className={`text-sm font-medium ${rejected ? 'line-through' : 'text-stone-900'}`}>{item.product_sku && <span className="mr-1.5 text-xs font-mono font-normal text-stone-500 no-underline">{item.product_sku}</span>}{item.product_name}</p>
                     <p className="text-xs text-stone-500 mt-0.5">{parseFloat(item.quantity)} × {COP(item.unit_price)}</p>
                     {rejected && <p className="text-xs text-red-500">No incluido</p>}
                   </div>

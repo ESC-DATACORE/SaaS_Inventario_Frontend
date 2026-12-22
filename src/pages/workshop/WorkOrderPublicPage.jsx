@@ -219,7 +219,10 @@ function ItemsAndQuoteSection({ order, diagrams, token, primaryColor, onResponde
         </svg>
       )}
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{item.product_name}</p>
+        <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+          {item.product_sku && <span className="mr-1.5 text-xs font-mono font-normal text-gray-500 dark:text-gray-400">{item.product_sku}</span>}
+          {item.product_name}
+        </p>
         <p className="text-xs text-gray-400 dark:text-gray-500">
           x{item.quantity}{item.tax_amount > 0 ? ` · IVA ${COP(item.tax_amount)}` : ''}
           {item._pending && (
