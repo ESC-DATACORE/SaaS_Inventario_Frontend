@@ -2857,6 +2857,7 @@ export default function WorkOrderDetailPage() {
         isOpen={showGenSaleModal}
         onClose={() => { if (!generatingSale) setShowGenSaleModal(false); }}
         onConfirm={confirmGenerateSale}
+        cashBoxConcept="taller"
         loading={generatingSale}
         title={isQuickFlow() ? 'Facturar ya' : 'Generar documento de la OT'}
         confirmLabel={isQuickFlow() ? '✓ Facturar' : '✓ Generar documento'}

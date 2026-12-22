@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { XMarkIcon, CreditCardIcon, BanknotesIcon, DevicePhoneMobileIcon, CalendarDaysIcon } from '@heroicons/react/24/outline';
 import NumericInput from '../inputs/NumericInput';
 import BankAccountSelect from '../accounting/BankAccountSelect';
+import CashBoxSelect from '../finance/CashBoxSelect';
 import { localeDate } from '../../utils/formatters';
 
 const CREDIT_DAYS_OPTIONS = [15, 30, 60, 90];
@@ -25,6 +26,7 @@ const ConfirmPurchaseWithPaymentModal = ({
   loading = false,
 }) => {
   const [bankAccountId, setBankAccountId] = useState(null);
+  const [cashBoxId, setCashBoxId] = useState(null);
   const initialMethod = PAYMENT_METHODS_LIST.some(m => m.value === defaultPaymentMethod) ? defaultPaymentMethod : 'cash';
   const [paymentMethod, setPaymentMethod] = useState(initialMethod);
   const [paidAmount, setPaidAmount]       = useState(purchaseTotal);
@@ -50,6 +52,7 @@ const ConfirmPurchaseWithPaymentModal = ({
   const handleSubmit = () => {
     const payload = { payment_method: paymentMethod };
     if (paymentMethod !== 'cash' && bankAccountId) payload.bank_account_id = bankAccountId;
+    if (paymentMethod === 'cash' && cashBoxId) payload.cash_box_id = cashBoxId;
 
     if (paymentType === 'full') {
       payload.paid_amount = purchaseTotal;
@@ -115,6 +118,9 @@ const ConfirmPurchaseWithPaymentModal = ({
 
           {paymentMethod !== 'cash' && paymentType !== 'credit' && (
             <BankAccountSelect value={bankAccountId} onChange={setBankAccountId} method={paymentMethod} />
+          )}
+          {paymentType !== 'credit' && (
+            <CashBoxSelect method={paymentMethod} concept="compras" value={cashBoxId} onChange={setCashBoxId} />
           )}
 
           {/* Tipo de pago */}

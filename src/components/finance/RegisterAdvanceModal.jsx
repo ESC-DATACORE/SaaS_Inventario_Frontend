@@ -10,6 +10,7 @@ import customersApi from '../../api/customers';
 import { customerAdvancesAPI } from '../../api/customerAdvances';
 import NumericInput from '../inputs/NumericInput';
 import BankAccountSelect from '../accounting/BankAccountSelect';
+import CashBoxSelect from './CashBoxSelect';
 import ProjectSelect from '../projects/ProjectSelect';
 import { toLocalDateString } from '../../utils/formatters';
 import useAuthStore from '../../store/authStore';
@@ -30,6 +31,7 @@ const RegisterAdvanceModal = ({ isOpen, onClose, onSuccess, presetCustomer = nul
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState('Efectivo');
   const [bankAccountId, setBankAccountId] = useState(null);
+  const [cashBoxId, setCashBoxId] = useState(null);
   const [receivedDate, setReceivedDate] = useState(() => toLocalDateString());
   const [referenceNote, setReferenceNote] = useState('');
   const [triggersIva, setTriggersIva] = useState(false);
@@ -84,6 +86,7 @@ const RegisterAdvanceModal = ({ isOpen, onClose, onSuccess, presetCustomer = nul
         amount: parseFloat(amount),
         method,
         bank_account_id: method !== 'Efectivo' ? bankAccountId : null,
+        cash_box_id: method === 'Efectivo' ? cashBoxId : null,
         received_date: receivedDate,
         reference_note: referenceNote || undefined,
         triggers_iva: triggersIva,
@@ -206,6 +209,7 @@ const RegisterAdvanceModal = ({ isOpen, onClose, onSuccess, presetCustomer = nul
                 {method !== 'Efectivo' && (
                   <BankAccountSelect value={bankAccountId} onChange={setBankAccountId} />
                 )}
+                <CashBoxSelect method={method} concept="anticipos" value={cashBoxId} onChange={setCashBoxId} />
 
                 <div>
                   <label className="block text-sm font-medium text-gray-700">Nota de referencia (opcional)</label>

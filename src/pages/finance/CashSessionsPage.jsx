@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import toast from 'react-hot-toast';
 import { cashSessionsAPI } from '../../api/cashSessions';
+import { cashBoxesAPI } from '../../api/cashBoxes';
 import { usersAPI } from '../../api/users';
 import { formatCurrency, toLocalDateString, localeDateTime } from '../../utils/formatters';
 import NumericInput from '../../components/inputs/NumericInput';
@@ -211,6 +212,11 @@ const CashSessionsPage = () => {
   const [openingAmount, setOpeningAmount] = useState('');
   const [openingNotes, setOpeningNotes] = useState('');
   const [savingOpen, setSavingOpen] = useState(false);
+  // Cajas de la sede (caja general, menor, motos…): con más de una, la base
+  // se pone caja por caja y el cierre se cuenta caja por caja.
+  const [openBoxes, setOpenBoxes] = useState([]);
+  const [openingByBox, setOpeningByBox] = useState({});
+  const [countedByBox, setCountedByBox] = useState({});
 
   // Modal de cierre
   const [showCloseModal, setShowCloseModal] = useState(false);
@@ -268,7 +274,26 @@ const CashSessionsPage = () => {
 
   useEffect(() => { loadData(); }, [loadData]);
 
+  const multiOpen = openBoxes.length > 1;
   const handleOpen = async () => {
+    if (multiOpen) {
+      const byBox = {};
+      openBoxes.forEach((b) => { byBox[b.id] = parseFloat(openingByBox[b.id]) || 0; });
+      try {
+        setSavingOpen(true);
+        await cashSessionsAPI.open({ branch_id: activeBranchId, session_date: toLocalDateString(), opening_by_box: byBox, notes: openingNotes || null });
+        toast.success('Caja abierta');
+        setShowOpenModal(false);
+        setOpeningByBox({});
+        setOpeningNotes('');
+        loadData();
+      } catch (error) {
+        toast.error(error.response?.data?.message || 'Error abriendo la caja');
+      } finally {
+        setSavingOpen(false);
+      }
+      return;
+    }
     if (openingAmount === '' || isNaN(parseFloat(openingAmount)) || parseFloat(openingAmount) < 0) {
       toast.error('Ingresa una base de apertura válida');
       return;
@@ -297,6 +322,7 @@ const CashSessionsPage = () => {
     if (!currentSession) return;
     setShowCloseModal(true);
     setCounted(emptyAmounts);
+    setCountedByBox({});
     setClosingNotes('');
     setClosePayments([]);
     setCloseReport(null);
@@ -344,6 +370,7 @@ const CashSessionsPage = () => {
       const sessionId = currentSession.id;
       await cashSessionsAPI.close(sessionId, {
         counted_amounts: counted,
+        ...(multiClose ? { counted_by_box: Object.fromEntries(closeBoxes.map((b) => [b.id, parseFloat(countedByBox[b.id]) || 0])) } : {}),
         notes: closingNotes || null,
         ...(totalShortageNow > 0 ? {
           shortage_treatment: shortageTreatment,
@@ -359,6 +386,18 @@ const CashSessionsPage = () => {
     } finally {
       setSavingClose(false);
     }
+  };
+
+  const closeBoxes = summary?.cash_boxes || [];
+  const multiClose = closeBoxes.length > 1 && !!summary?.expected_by_box;
+  // Con varias cajas, el efectivo contado es la suma de lo contado en cada una.
+  const setBoxCount = (boxId, value) => {
+    setCountedByBox((prev) => {
+      const next = { ...prev, [boxId]: value };
+      const sum = closeBoxes.reduce((s, b) => s + (parseFloat(next[b.id]) || 0), 0);
+      setCounted((c) => ({ ...c, efectivo: String(Math.round(sum * 100) / 100) }));
+      return next;
+    });
   };
 
   const totalCounted = METHODS.reduce((sum, m) => sum + (parseFloat(counted[m.key]) || 0), 0);
@@ -437,6 +476,12 @@ const CashSessionsPage = () => {
             <>
               {/* Estado actual */}
               <div className="bg-white rounded-xl border border-gray-200 p-5">
+                {currentSession?.is_stale && (
+                  <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                    <p className="font-semibold">Caja del {String(currentSession.session_date).split('-').reverse().join('/')} sin cerrar</p>
+                    <p className="mt-0.5">Mientras siga abierta no se pueden registrar pagos de hoy. Ciérrala con lo que se contó ese día y abre la caja de hoy.</p>
+                  </div>
+                )}
                 {currentSession ? (
                   <div className="flex items-start justify-between flex-wrap gap-4">
                     <div className="flex items-start gap-3">
@@ -444,7 +489,7 @@ const CashSessionsPage = () => {
                         <LockOpenIcon className="w-5 h-5 text-green-700" />
                       </div>
                       <div>
-                        <p className="text-sm font-semibold text-green-700">Caja abierta</p>
+                        <p className={`text-sm font-semibold ${currentSession.is_stale ? 'text-red-700' : 'text-green-700'}`}>Caja abierta{currentSession.is_stale ? ` del ${String(currentSession.session_date).split('-').reverse().join('/')}` : ''}</p>
                         <p className="text-xs text-gray-500 mt-0.5">
                           Abierta por {currentSession.opener?.first_name} {currentSession.opener?.last_name} ·{' '}
                           {localeDateTime(currentSession.opened_at)}
@@ -456,6 +501,11 @@ const CashSessionsPage = () => {
                           <p className="text-xs text-gray-500 mt-1">
                             Esperado hasta ahora (efectivo): {formatCurrency(currentSession.live_expected_amounts.efectivo)}
                             {' · '}{currentSession.transaction_count} movimiento{currentSession.transaction_count === 1 ? '' : 's'} hoy
+                          </p>
+                        )}
+                        {currentSession.live_expected_by_box && (currentSession.cash_boxes || []).length > 1 && (
+                          <p className="text-xs text-gray-500 mt-1">
+                            {currentSession.cash_boxes.map((b) => `${b.name}: ${formatCurrency(currentSession.live_expected_by_box[b.id] || 0)}`).join(' · ')}
                           </p>
                         )}
                       </div>
@@ -497,7 +547,11 @@ const CashSessionsPage = () => {
                       </div>
                     </div>
                     <button
-                      onClick={() => setShowOpenModal(true)}
+                      onClick={() => {
+                        setOpeningByBox({});
+                        cashBoxesAPI.options(activeBranchId).then((r) => setOpenBoxes(r.data?.data || [])).catch(() => setOpenBoxes([]));
+                        setShowOpenModal(true);
+                      }}
                       className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-green-700 rounded-lg hover:bg-green-800"
                     >
                       <LockOpenIcon className="w-4 h-4" /> Abrir caja
@@ -610,14 +664,36 @@ const CashSessionsPage = () => {
               <h3 className="text-base font-semibold text-gray-900 mb-1">Abrir caja</h3>
               <p className="text-xs text-gray-500 mb-4">{activeBranch?.name} · {toLocalDateString()}</p>
 
-              <label className="block text-sm font-medium text-gray-700 mb-1">Base de apertura (efectivo)</label>
-              <NumericInput
-                autoFocus
-                value={openingAmount}
-                onChange={e => setOpeningAmount(e.target.value)}
-                placeholder="0"
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mb-3"
-              />
+              {multiOpen ? (
+                <div className="mb-3">
+                  <p className="text-sm font-medium text-gray-700 mb-1">Base de apertura por caja (efectivo)</p>
+                  <div className="space-y-2">
+                    {openBoxes.map((b) => (
+                      <div key={b.id} className="grid grid-cols-2 gap-2 items-center">
+                        <span className="text-sm text-gray-700">{b.name}</span>
+                        <NumericInput
+                          value={openingByBox[b.id] ?? ''}
+                          onChange={(e) => setOpeningByBox((o) => ({ ...o, [b.id]: e.target.value }))}
+                          placeholder="0"
+                          className="w-full px-3 py-1.5 border border-gray-300 rounded-lg text-sm text-right"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1 text-right">Total: {formatCurrency(openBoxes.reduce((s, b) => s + (parseFloat(openingByBox[b.id]) || 0), 0))}</p>
+                </div>
+              ) : (
+                <>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Base de apertura (efectivo)</label>
+                  <NumericInput
+                    autoFocus
+                    value={openingAmount}
+                    onChange={e => setOpeningAmount(e.target.value)}
+                    placeholder="0"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm mb-3"
+                  />
+                </>
+              )}
 
               <label className="block text-sm font-medium text-gray-700 mb-1">Notas (opcional)</label>
               <textarea
@@ -670,8 +746,10 @@ const CashSessionsPage = () => {
                           <span className="text-sm text-gray-600 text-right">{formatCurrency(expected)}</span>
                           <NumericInput
                             value={countedVal}
+                            disabled={multiClose && m.key === 'efectivo'}
+                            title={multiClose && m.key === 'efectivo' ? 'Suma de lo contado en cada caja (abajo)' : undefined}
                             onChange={e => setCounted(c => ({ ...c, [m.key]: e.target.value }))}
-                            className="w-full px-2 py-1 border border-gray-300 rounded text-sm text-right"
+                            className="w-full px-2 py-1 border border-gray-300 rounded text-sm text-right disabled:bg-gray-100"
                           />
                           {diff !== 0 && (
                             <span className={`col-span-3 text-xs text-right -mt-1 ${diff > 0 ? 'text-blue-600' : 'text-red-600'}`}>
@@ -682,6 +760,31 @@ const CashSessionsPage = () => {
                       );
                     })}
                   </div>
+
+                  {multiClose && (
+                    <div className="mb-4 rounded-lg border border-gray-200 p-3">
+                      <p className="text-xs font-medium text-gray-500 uppercase tracking-wide mb-2">Efectivo por caja</p>
+                      <div className="space-y-2">
+                        {closeBoxes.map((b) => {
+                          const exp = summary.expected_by_box?.[b.id] || 0;
+                          const val = countedByBox[b.id] ?? '';
+                          const d = (parseFloat(val) || 0) - exp;
+                          return (
+                            <div key={b.id} className="grid grid-cols-3 gap-2 items-center">
+                              <span className="text-sm text-gray-700">{b.name}{b.is_default ? <span className="text-xs text-gray-400"> · por defecto</span> : null}</span>
+                              <span className="text-sm text-gray-600 text-right">{formatCurrency(exp)}</span>
+                              <NumericInput value={val} onChange={(e) => setBoxCount(b.id, e.target.value)} className="w-full px-2 py-1 border border-gray-300 rounded text-sm text-right" />
+                              {val !== '' && Math.abs(d) > 0.009 && (
+                                <span className={`col-span-3 text-xs text-right -mt-1 ${d > 0 ? 'text-blue-600' : 'text-red-600'}`}>
+                                  {d > 0 ? `Sobrante: +${formatCurrency(d)}` : `Faltante: ${formatCurrency(d)}`}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   <div className={`rounded-lg px-3 py-2.5 mb-4 flex items-center justify-between ${
                     totalDiff === 0 ? 'bg-gray-50' : 'bg-yellow-50 border border-yellow-200'

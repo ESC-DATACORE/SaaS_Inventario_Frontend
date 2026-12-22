@@ -259,6 +259,7 @@ export default function SaleDetailPage() {
               amount: split.amount,
               payment_method: split.method,
               bank_account_id: split.bank_account_id,
+              cash_box_id: split.cash_box_id || undefined,
               payment_date: toLocalDateString(),
               excess_to_advance: excessAdvance > 0 || undefined,
             });
@@ -269,6 +270,7 @@ export default function SaleDetailPage() {
             amount: parseFloat(cashPortion) + excessAdvance,
             payment_method: saleConfirmData.payment_method,
             bank_account_id: saleConfirmData.bank_account_id,
+            cash_box_id: saleConfirmData.cash_box_id || undefined,
             payment_date: toLocalDateString(),
             excess_to_advance: excessAdvance > 0 || undefined,
           });
@@ -1555,6 +1557,7 @@ export default function SaleDetailPage() {
             isOpen={showConfirmWithPayment}
             onClose={() => setShowConfirmWithPayment(false)}
             onConfirm={handleConfirmWithPayment}
+            saleId={sale?.id}
             mode={sale.status === 'draft' ? 'confirm' : 'payment'}
             saleTotal={Math.max(0, (sale?.total_amount || 0) - (sale?.paid_amount || 0) - (parseFloat(sale?.returned_amount) || 0))}
             currentDocType={isQuote ? null : sale?.document_type}

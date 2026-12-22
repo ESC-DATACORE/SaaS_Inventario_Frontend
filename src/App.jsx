@@ -112,6 +112,7 @@ const FixedAssetDetailPage = lazy(() => import('./pages/accounting/FixedAssetDet
 const LoansPage = lazy(() => import('./pages/accounting/LoansPage'));
 const LoanDetailPage = lazy(() => import('./pages/accounting/LoanDetailPage'));
 const BankAccountsPage = lazy(() => import('./pages/accounting/BankAccountsPage'));
+const CashBoxesPage = lazy(() => import('./pages/finance/CashBoxesPage'));
 const ThirdPartySetupPage = lazy(() => import('./pages/accounting/ThirdPartySetupPage'));
 const RoundingAdjustmentsPage = lazy(() => import('./pages/accounting/RoundingAdjustmentsPage'));
 const ExogenaPage = lazy(() => import('./pages/accounting/ExogenaPage'));
@@ -621,6 +622,7 @@ function App() {
         <Route path="payroll/pila"           element={<TenantRoute module="payroll" roles={[ROLES.ADMIN, 'accountant', 'accounting_assistant', 'manager']}><Suspense fallback={<Loading fullScreen />}><PayrollPilaPage /></Suspense></TenantRoute>} />
         <Route path="payroll/settings"       element={<TenantRoute module="payroll" roles={[ROLES.ADMIN]}><Suspense fallback={<Loading fullScreen />}><PayrollSettingsPage /></Suspense></TenantRoute>} />
         <Route path="cash-sessions"    element={<TenantRoute module="treasury"><Suspense fallback={<Loading fullScreen />}><CashSessionsPage /></Suspense></TenantRoute>} />
+        <Route path="cash-boxes"       element={<TenantRoute module="treasury" roles={['admin', 'manager', 'accountant', 'accounting_assistant']}><Suspense fallback={<Loading fullScreen />}><CashBoxesPage /></Suspense></TenantRoute>} />
         <Route path="receipts"         element={<TenantRoute module="treasury"><Suspense fallback={<Loading fullScreen />}><ReceiptsPage /></Suspense></TenantRoute>} />
 
         {/* ── Taller ─────────────────────────────────── */}

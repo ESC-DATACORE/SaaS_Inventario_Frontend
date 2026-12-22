@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { workOrdersApi } from '../../api/workshop';
 import NumericInput from '../inputs/NumericInput';
 import BankAccountSelect from '../accounting/BankAccountSelect';
+import CashBoxSelect from '../finance/CashBoxSelect';
 import useAuthStore from '../../store/authStore';
 import { getPosSettings, printPosDocument } from '../../utils/posPrinting';
 import { confirmDialog } from '../../utils/dialogs';
@@ -26,6 +27,7 @@ export default function WorkOrderPaymentsPanel({ order, onChanged }) {
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState('Efectivo');
   const [bankAccountId, setBankAccountId] = useState(null);
+  const [cashBoxId, setCashBoxId] = useState(null);
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const tenantId = useAuthStore((s) => s.user?.tenant_id);
@@ -80,6 +82,7 @@ export default function WorkOrderPaymentsPanel({ order, onChanged }) {
         amount: value,
         payment_method: method,
         bank_account_id: isCash(method) ? null : bankAccountId,
+        cash_box_id: isCash(method) ? cashBoxId : null,
         notes: notes || undefined,
       });
       const { payment_id, receipt_number, amount_applied } = res.data?.data || {};
@@ -184,6 +187,7 @@ export default function WorkOrderPaymentsPanel({ order, onChanged }) {
             </select>
           </div>
           {!isCash(method) && <BankAccountSelect value={bankAccountId} onChange={setBankAccountId} />}
+          <CashBoxSelect method={isCash(method) ? 'cash' : method} concept="taller" value={cashBoxId} onChange={setCashBoxId} />
           <div>
             <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Nota (opcional)</label>
             <input

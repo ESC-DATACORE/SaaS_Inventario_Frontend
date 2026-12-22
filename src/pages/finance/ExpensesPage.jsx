@@ -20,6 +20,7 @@ import SupportDocumentPanel from '../../components/dian/SupportDocumentPanel';
 import AttachmentsPanel from '../../components/attachments/AttachmentsPanel';
 import Modal from '../../components/common/Modal';
 import BankAccountSelect from '../../components/accounting/BankAccountSelect';
+import CashBoxSelect from '../../components/finance/CashBoxSelect';
 import useAuthStore from '../../store/authStore';
 import Pagination from '../../components/common/Pagination';
 import useUrlPageSync from '../../hooks/useUrlPageSync';
@@ -48,6 +49,7 @@ const emptyForm = {
   due_date: '',
   payment_method: 'Efectivo',
   bank_account_id: null,
+  cash_box_id: null,
   is_recurring: false,
   notes: '',
   paid_now: true,
@@ -88,6 +90,7 @@ const ExpensesPage = () => {
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('Efectivo');
   const [paymentBankAccountId, setPaymentBankAccountId] = useState(null);
+  const [paymentCashBoxId, setPaymentCashBoxId] = useState(null);
   const [supportDocExpense, setSupportDocExpense] = useState(null);
   // Gasto cuyos soportes (factura, soporte de pago) se están viendo
   const [attachmentsExpense, setAttachmentsExpense] = useState(null);
@@ -244,6 +247,7 @@ const ExpensesPage = () => {
         amount: parseFloat(paymentAmount),
         payment_method: paymentMethod,
         bank_account_id: paymentMethod !== 'Efectivo' ? paymentBankAccountId : null,
+        cash_box_id: paymentMethod === 'Efectivo' ? paymentCashBoxId : null,
       });
       toast.success('Pago registrado');
       // El pago quedó, pero su asiento contable no (p. ej. falta un mapeo de cuentas).
@@ -252,6 +256,7 @@ const ExpensesPage = () => {
       setSelectedExpense(null);
       setPaymentAmount('');
       setPaymentBankAccountId(null);
+      setPaymentCashBoxId(null);
       loadData();
     } catch (error) {
       toast.error(error?.response?.data?.message || 'Error registrando el pago');
@@ -599,6 +604,14 @@ const ExpensesPage = () => {
                 onChange={id => setForm(f => ({ ...f, bank_account_id: id }))}
               />
             )}
+            {form.paid_now && (
+              <CashBoxSelect
+                method={form.payment_method}
+                concept="gastos"
+                value={form.cash_box_id}
+                onChange={id => setForm(f => ({ ...f, cash_box_id: id }))}
+              />
+            )}
 
             <div className="flex items-center gap-2">
               <input
@@ -796,6 +809,7 @@ const ExpensesPage = () => {
             {paymentMethod !== 'Efectivo' && (
               <BankAccountSelect value={paymentBankAccountId} onChange={setPaymentBankAccountId} />
             )}
+            <CashBoxSelect method={paymentMethod} concept="gastos" value={paymentCashBoxId} onChange={setPaymentCashBoxId} />
             <div className="flex justify-end gap-2 pt-2">
               <button
                 onClick={() => { setShowPaymentModal(false); setSelectedExpense(null); }}

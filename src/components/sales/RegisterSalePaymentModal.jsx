@@ -11,6 +11,7 @@ import { openingBalancesAPI } from '../../api/accounting';
 import { formatCurrency } from '../../utils/formatters';
 import NumericInput from '../inputs/NumericInput';
 import BankAccountSelect from '../accounting/BankAccountSelect';
+import CashBoxSelect from '../finance/CashBoxSelect';
 import useAuthStore from '../../store/authStore';
 import { printPosDocument, getPosSettings } from '../../utils/posPrinting';
 import { receiptsAPI } from '../../api/receipts';
@@ -19,6 +20,7 @@ export default function RegisterSalePaymentModal({ invoice, onClose, onSuccess }
   const [paymentAmount, setPaymentAmount] = useState(invoice?.balance ? String(invoice.balance) : '');
   const [paymentMethod, setPaymentMethod] = useState('Efectivo');
   const [bankAccountId, setBankAccountId] = useState(null);
+  const [cashBoxId, setCashBoxId] = useState(null);
   const [paymentNotes, setPaymentNotes] = useState('');
   const [excessToAdvance, setExcessToAdvance] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -76,6 +78,7 @@ export default function RegisterSalePaymentModal({ invoice, onClose, onSuccess }
           amount: parseFloat(paymentAmount),
           payment_method: paymentMethod,
           bank_account_id: paymentMethod !== 'Efectivo' ? bankAccountId : null,
+          cash_box_id: paymentMethod === 'Efectivo' ? cashBoxId : null,
           notes: paymentNotes,
           excess_to_advance: paymentExcess > 0 && excessToAdvance ? true : undefined,
         });
@@ -201,6 +204,9 @@ export default function RegisterSalePaymentModal({ invoice, onClose, onSuccess }
 
               {paymentMethod !== 'Efectivo' && (
                 <BankAccountSelect value={bankAccountId} onChange={setBankAccountId} method={paymentMethod} />
+              )}
+              {!invoice?.is_opening_balance && (
+                <CashBoxSelect method={paymentMethod} saleId={invoice?.id} value={cashBoxId} onChange={setCashBoxId} />
               )}
 
               {paymentExcess > 0 && (

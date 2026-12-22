@@ -188,6 +188,8 @@ const NAV = [
       { label: "Flujo de Caja",       path: "/cashflow", roles: ["admin", "super_admin", "manager", "accountant", "accounting_assistant"] },
       // Cajas y Recibos sí admiten "seller" (cashSessions.routes.js / receipts.routes.js).
       { label: "Cajas",               path: "/cash-sessions" },
+      // Cajas de efectivo por sede (caja general, menor, motos…): cashBoxes.routes.js.
+      { label: "Configurar cajas",    path: "/cash-boxes", roles: ["admin", "super_admin", "manager", "accountant", "accounting_assistant"] },
       { label: "Recibos",             path: "/receipts" },
     ],
   },

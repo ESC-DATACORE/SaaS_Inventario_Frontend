@@ -4,6 +4,7 @@ import { XMarkIcon, CreditCardIcon, BanknotesIcon, DevicePhoneMobileIcon, Calend
 import NumericInput from '../inputs/NumericInput';
 import { customerAdvancesAPI } from '../../api/customerAdvances';
 import BankAccountSelect from '../accounting/BankAccountSelect';
+import CashBoxSelect from '../finance/CashBoxSelect';
 import { localeDate } from '../../utils/formatters';
 
 const CREDIT_DAYS_OPTIONS = [15, 30, 60, 90];
@@ -101,6 +102,10 @@ const ConfirmSaleWithPaymentModal = ({
   // Forma de pago con que abre: 'full' (contado) o 'credit' (ej. OT que se
   // cobra a la ensambladora: no se recibe pago al cerrarla).
   defaultPaymentType = 'full',
+  // Caja del efectivo (caja general, motos…): la venta (saleId) o el
+  // concepto ('taller' al facturar una OT) dicen cuál sugiere la regla.
+  saleId = null,
+  cashBoxConcept = null,
 }) => {
   const isPaymentMode = mode === 'payment';
   const blockCredit = !isPaymentMode && !allowCredit;
@@ -114,6 +119,7 @@ const ConfirmSaleWithPaymentModal = ({
   const [useCustomDays, setUseCustomDays] = useState(false);
   const [cashReceived, setCashReceived]   = useState('');
   const [bankAccountId, setBankAccountId] = useState(null);
+  const [cashBoxId, setCashBoxId] = useState(null);
   const [excessToAdvance, setExcessToAdvance] = useState(false);
 
   // Mixed payment state
@@ -282,6 +288,7 @@ const ConfirmSaleWithPaymentModal = ({
           method: r.method,
           amount: parseFloat(r.amount),
           bank_account_id: r.method !== 'cash' ? (r.bank_account_id || null) : null,
+          cash_box_id: r.method === 'cash' ? (r.cash_box_id || null) : null,
         })),
         excess_advance_amount: willCreateAdvance ? mixedExcess : undefined,
         advance_applications: advanceApplications,
@@ -302,6 +309,7 @@ const ConfirmSaleWithPaymentModal = ({
       payment_method: paymentMethod,
       paid_amount: finalAmount,
       bank_account_id: paymentMethod !== 'cash' && finalAmount > 0 ? bankAccountId : null,
+      cash_box_id: paymentMethod === 'cash' && finalAmount > 0 ? cashBoxId : null,
       credit_days: paymentType !== 'full' ? effectiveCreditDays : undefined,
       excess_advance_amount: willCreateAdvance ? singleExcess : undefined,
       advance_applications: advanceApplications,
@@ -520,6 +528,16 @@ const ConfirmSaleWithPaymentModal = ({
                           onChange={(id) => updateMixedRow(index, 'bank_account_id', id)}
                         />
                       )}
+                      {row.method === 'cash' && (
+                        <CashBoxSelect
+                          compact
+                          method="cash"
+                          saleId={saleId}
+                          concept={cashBoxConcept}
+                          value={row.cash_box_id || null}
+                          onChange={(id) => updateMixedRow(index, 'cash_box_id', id)}
+                        />
+                      )}
                       </div>
                     ))}
                   </div>
@@ -587,6 +605,10 @@ const ConfirmSaleWithPaymentModal = ({
               {/* Cuenta bancaria que recibe el pago (no efectivo) */}
               {paymentType !== 'mixed' && paymentType !== 'credit' && !isCash && (
                 <BankAccountSelect value={bankAccountId} onChange={setBankAccountId} method={paymentMethod} />
+              )}
+              {/* Caja que recibe el efectivo (si la sede tiene varias) */}
+              {paymentType !== 'mixed' && paymentType !== 'credit' && isCash && (
+                <CashBoxSelect method="cash" saleId={saleId} concept={cashBoxConcept} value={cashBoxId} onChange={setCashBoxId} />
               )}
 
               {/* Abono parcial */}

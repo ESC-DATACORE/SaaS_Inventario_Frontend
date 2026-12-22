@@ -15,6 +15,7 @@ import {
 import { formatCurrency } from '../../utils/formatters';
 import NumericInput from '../../components/inputs/NumericInput';
 import BankAccountSelect from '../../components/accounting/BankAccountSelect';
+import CashBoxSelect from '../../components/finance/CashBoxSelect';
 import api from '../../api/axios';
 import Pagination from '../../components/common/Pagination';
 import usePaginatedList from '../../hooks/usePaginatedList';
@@ -44,6 +45,7 @@ const AccountsPayablePage = () => {
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('Efectivo');
   const [bankAccountId, setBankAccountId] = useState(null);
+  const [cashBoxId, setCashBoxId] = useState(null);
   const [paymentNotes, setPaymentNotes] = useState('');
   const [view, setView] = useState('by-supplier'); // 'by-supplier' o 'all-purchases'
   const [filters, setFilters] = useState({
@@ -122,6 +124,7 @@ const AccountsPayablePage = () => {
         amount: parseFloat(paymentAmount),
         payment_method: paymentMethod,
         bank_account_id: paymentMethod !== 'Efectivo' ? bankAccountId : null,
+        cash_box_id: paymentMethod === 'Efectivo' ? cashBoxId : null,
         notes: paymentNotes
       });
       toast.success('Pago registrado');
@@ -427,6 +430,7 @@ const AccountsPayablePage = () => {
             {paymentMethod !== 'Efectivo' && (
               <BankAccountSelect value={bankAccountId} onChange={setBankAccountId} />
             )}
+            <CashBoxSelect method={paymentMethod} concept="compras" value={cashBoxId} onChange={setCashBoxId} />
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Notas (opcional)</label>
               <textarea
