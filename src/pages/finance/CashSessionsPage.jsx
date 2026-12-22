@@ -496,10 +496,11 @@ const CashSessionsPage = () => {
                         </p>
                         <p className="text-sm text-gray-700 mt-2">
                           Base de apertura: <span className="font-semibold">{formatCurrency(currentSession.opening_amount)}</span>
+                          {!currentSession.opening_in_count && <span className="text-xs text-gray-500"> · informativa, no entra al cuadre</span>}
                         </p>
                         {currentSession.live_expected_amounts && (
                           <p className="text-xs text-gray-500 mt-1">
-                            Esperado hasta ahora (efectivo): {formatCurrency(currentSession.live_expected_amounts.efectivo)}
+                            Esperado hasta ahora (efectivo{currentSession.opening_in_count ? '' : ', sin la base'}): {formatCurrency(currentSession.live_expected_amounts.efectivo)}
                             {' · '}{currentSession.transaction_count} movimiento{currentSession.transaction_count === 1 ? '' : 's'} hoy
                           </p>
                         )}
@@ -730,6 +731,11 @@ const CashSessionsPage = () => {
                 <div className="text-center py-8 text-gray-400 text-sm">Calculando cuadre esperado...</div>
               ) : (
                 <>
+                  {!currentSession?.opening_in_count && Number(currentSession?.opening_amount) > 0 && (
+                    <div className="mb-3 rounded-lg bg-blue-50 border border-blue-100 px-3 py-2 text-xs text-blue-800">
+                      La base de apertura ({formatCurrency(currentSession.opening_amount)}) no entra al cuadre: cuenta el efectivo del día <strong>sin la base</strong>.
+                    </div>
+                  )}
                   <div className="grid grid-cols-3 gap-2 text-xs font-medium text-gray-500 uppercase tracking-wide px-1 mb-1">
                     <span>Método</span>
                     <span className="text-right">Esperado</span>

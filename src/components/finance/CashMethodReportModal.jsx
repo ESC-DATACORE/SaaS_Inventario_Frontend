@@ -1,7 +1,7 @@
 // Informe de una caja discriminado y agrupado por medio de pago: cada
 // movimiento bajo su medio, subtotal por medio y gran total. PDF y Excel los
 // arma el backend (GET /cash-sessions/:id/method-report).
-import React, { useEffect, useState } from 'react';
+import React, { Fragment, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { XMarkIcon, DocumentArrowDownIcon, PrinterIcon } from '@heroicons/react/24/outline';
 import { cashSessionsAPI } from '../../api/cashSessions';
@@ -101,8 +101,18 @@ export default function CashMethodReportModal({ sessionId, onClose }) {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
-                    {g.rows.map((r, i) => (
-                      <tr key={i} className={r.source === 'opening' ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''}>
+                    {g.rows.map((r, i) => {
+                      const sub = g.subtotals?.length ? g.subtotals.find((s) => s.key === r.sub_key) : null;
+                      const firstOfSub = sub && (i === 0 || g.rows[i - 1].sub_key !== r.sub_key);
+                      const lastOfSub = sub && (i === g.rows.length - 1 || g.rows[i + 1].sub_key !== r.sub_key);
+                      return (
+                      <Fragment key={i}>
+                      {firstOfSub && (
+                        <tr className="bg-amber-50 dark:bg-amber-900/10">
+                          <td colSpan={7} className="px-2 py-1 text-xs font-semibold text-amber-800 dark:text-amber-300">{sub.label}</td>
+                        </tr>
+                      )}
+                      <tr className={r.source === 'opening' ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''}>
                         <td className="px-2 py-1.5 whitespace-nowrap text-gray-600">{r.when}</td>
                         <td className="px-2 py-1.5 whitespace-nowrap text-gray-700 dark:text-gray-300">{r.source_label}</td>
                         <td className="px-2 py-1.5 whitespace-nowrap text-gray-700 dark:text-gray-300">{r.reference}</td>
@@ -111,7 +121,17 @@ export default function CashMethodReportModal({ sessionId, onClose }) {
                         <td className="px-2 py-1.5 text-right whitespace-nowrap text-green-700">{money(r.in)}</td>
                         <td className="px-2 py-1.5 text-right whitespace-nowrap text-red-600">{money(r.out)}</td>
                       </tr>
-                    ))}
+                      {lastOfSub && (
+                        <tr className="bg-amber-50/60 dark:bg-amber-900/10 text-xs font-medium">
+                          <td colSpan={4} className="px-2 py-1 text-amber-900 dark:text-amber-200">Subtotal {sub.label}</td>
+                          <td className="px-2 py-1 whitespace-nowrap text-amber-900 dark:text-amber-200">Neto {formatCurrency(sub.net)}</td>
+                          <td className="px-2 py-1 text-right whitespace-nowrap text-green-700">{formatCurrency(sub.total_in)}</td>
+                          <td className="px-2 py-1 text-right whitespace-nowrap text-red-600">{sub.total_out ? formatCurrency(sub.total_out) : '—'}</td>
+                        </tr>
+                      )}
+                      </Fragment>
+                      );
+                    })}
                   </tbody>
                   <tfoot className="bg-gray-50 dark:bg-white/5 font-semibold">
                     <tr>
@@ -142,13 +162,24 @@ export default function CashMethodReportModal({ sessionId, onClose }) {
                   </thead>
                   <tbody className="divide-y divide-gray-100 dark:divide-white/5">
                     {report.groups.map((g) => (
-                      <tr key={g.key}>
+                      <Fragment key={g.key}>
+                      <tr>
                         <td className="px-2 py-1.5 text-gray-800 dark:text-gray-200">{g.label}</td>
                         <td className="px-2 py-1.5 text-right text-gray-600">{g.count}</td>
                         <td className="px-2 py-1.5 text-right text-green-700">{formatCurrency(g.total_in)}</td>
                         <td className="px-2 py-1.5 text-right text-red-600">{g.total_out ? formatCurrency(g.total_out) : '—'}</td>
                         <td className="px-2 py-1.5 text-right font-medium text-gray-900 dark:text-gray-100">{formatCurrency(g.net)}</td>
                       </tr>
+                      {(g.subtotals || []).map((s) => (
+                        <tr key={s.key} className="text-xs">
+                          <td className="pl-6 pr-2 py-1 text-gray-600 dark:text-gray-400">{s.label}</td>
+                          <td className="px-2 py-1 text-right text-gray-500">{s.count}</td>
+                          <td className="px-2 py-1 text-right text-green-700">{formatCurrency(s.total_in)}</td>
+                          <td className="px-2 py-1 text-right text-red-600">{s.total_out ? formatCurrency(s.total_out) : '—'}</td>
+                          <td className="px-2 py-1 text-right text-gray-700 dark:text-gray-300">{formatCurrency(s.net)}</td>
+                        </tr>
+                      ))}
+                      </Fragment>
                     ))}
                   </tbody>
                   <tfoot>
@@ -164,7 +195,9 @@ export default function CashMethodReportModal({ sessionId, onClose }) {
               </div>
               {report.opening_amount > 0 && (
                 <p className="text-xs text-gray-500 mt-1.5">
-                  Las entradas del efectivo incluyen la base de apertura ({formatCurrency(report.opening_amount)}).
+                  {report.opening_in_count
+                    ? `Las entradas del efectivo incluyen la base de apertura (${formatCurrency(report.opening_amount)}).`
+                    : `Base de apertura: ${formatCurrency(report.opening_amount)}${(report.opening_by_box || []).length > 1 ? ` (${report.opening_by_box.map((b) => `${b.label} ${formatCurrency(b.amount)}`).join(' · ')})` : ''}. Es informativa: no entra en los totales ni en el cuadre.`}
                 </p>
               )}
             </section>

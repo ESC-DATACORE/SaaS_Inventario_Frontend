@@ -243,7 +243,7 @@ export default function CashBoxesPage() {
 
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" checked={form.is_default} onChange={(e) => setForm({ ...form, is_default: e.target.checked })} className="mt-1" />
-              <span>Caja por defecto de la sede <span className="text-gray-500">(recibe lo que ninguna otra caja reclama y la base de apertura)</span></span>
+              <span>Caja por defecto de la sede <span className="text-gray-500">(recibe lo que ninguna otra caja reclama)</span></span>
             </label>
             {form.id && (
               <label className="flex items-center gap-2 text-sm">
