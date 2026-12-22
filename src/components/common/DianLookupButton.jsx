@@ -31,6 +31,34 @@ export function useDianLookupAvailability() {
   return available;
 }
 
+// Nombre de persona → nombre/apellido, para los formularios cortos de cliente
+// (OT rápida, nueva OT). Con 4 o más palabras, las dos primeras son nombres.
+export function splitPersonName(fullName = '') {
+  const parts = String(fullName).trim().split(/\s+/).filter(Boolean);
+  const n = parts.length >= 4 ? 2 : 1;
+  return { first_name: parts.slice(0, n).join(' '), last_name: parts.slice(n).join(' ') };
+}
+
+// Aplica lo que devolvió la DIAN a un cliente de formulario corto. Empresa
+// (NIT): la razón social va como nombre y como business_name. El correo ya
+// escrito no se pisa.
+export function applyDianToQuickCustomer(prev, data, { splitName = true } = {}) {
+  const isCompany = data.customer_type === 'company';
+  const name = (isCompany ? data.business_name : data.full_name) || data.full_name || '';
+  const names = !name ? {}
+    : splitName ? (isCompany ? { first_name: name, last_name: '' } : splitPersonName(name))
+    : { full_name: name };
+  return {
+    ...prev,
+    ...names,
+    customer_type: data.customer_type || prev.customer_type,
+    business_name: isCompany ? (data.business_name || name) : (prev.business_name || ''),
+    document_type: data.document_type || prev.document_type,
+    tax_id: data.tax_id || prev.tax_id,
+    email: prev.email || data.email || '',
+  };
+}
+
 export default function DianLookupButton({ documentType = '13', number = '', onResult, disabled = false }) {
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState('');

@@ -20,6 +20,7 @@ import useTenantStore from '../../store/tenantStore';
 import { workOrderTypesApi } from '../../api/workOrderTypes';
 import DocumentTypeSelect from '../../components/customers/DocumentTypeSelect';
 import CustomerFormModal from '../../components/customers/CustomerFormModal';
+import DianLookupButton, { useDianLookupAvailability, applyDianToQuickCustomer } from '../../components/common/DianLookupButton';
 import { enabledVehicleTypes, defaultVehicleType, meterUnitOf, defaultMeterUnit, meterName } from '../../constants/vehicleTypes';
 
 const inputCls = "w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white";
@@ -136,6 +137,7 @@ export default function WorkOrderFormPage() {
   }, [configuredTypes]);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
   const [newCustomer, setNewCustomer] = useState({ first_name: '', last_name: '', phone: '', document_type: '13', tax_id: '', email: '' });
+  const dianLookupAvailable = useDianLookupAvailability();
   const [savingCust,  setSavingCust]  = useState(false);
   const [showScanModal, setShowScanModal] = useState(false);
   const prefilledRef = useRef(false);
@@ -582,6 +584,16 @@ export default function WorkOrderFormPage() {
                         </div>
                       ))}
                     </div>
+                    {dianLookupAvailable && (
+                      <div className="flex items-center gap-2">
+                        <DianLookupButton documentType={newCustomer.document_type} number={newCustomer.tax_id}
+                          onResult={(data) => {
+                            setNewCustomer(p => applyDianToQuickCustomer(p, data));
+                            toast.success('Datos DIAN cargados. Completa el teléfono.');
+                          }} />
+                        <span className="text-[11px] text-gray-400">Trae nombre y correo con el número de documento.</span>
+                      </div>
+                    )}
                     <button type="button" onClick={handleCreateCustomer} disabled={savingCust}
                       className="w-full flex items-center justify-center gap-1.5 bg-green-600 text-white text-xs px-4 py-2 rounded-lg hover:bg-green-700 disabled:opacity-60">
                       <Save size={12}/> {savingCust ? 'Guardando...' : 'Guardar cliente'}

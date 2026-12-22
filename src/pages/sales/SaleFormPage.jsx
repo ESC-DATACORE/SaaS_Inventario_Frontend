@@ -59,6 +59,7 @@ import { groupDocumentItems, newComboGroupId } from '../../components/combos/com
 import ProjectSelect from '../../components/projects/ProjectSelect';
 import { confirmDialog } from '../../utils/dialogs';
 import DocumentTypeSelect from '../../components/customers/DocumentTypeSelect';
+import DianLookupButton, { useDianLookupAvailability, applyDianToQuickCustomer } from '../../components/common/DianLookupButton';
 import {
   ClipboardDocumentListIcon,
   DocumentTextIcon,
@@ -221,6 +222,7 @@ function SaleFormPage() {
   }, [formData.vehicle_type, formData.vehicle_brand]);
 
   const [showQuickCustomer, setShowQuickCustomer] = useState(false);
+  const dianLookupAvailable = useDianLookupAvailability();
   const [quickCustomer, setQuickCustomer] = useState({
     full_name: '',
     document_type: '13',
@@ -1554,8 +1556,17 @@ function SaleFormPage() {
                   </div>
                   <DocumentTypeSelect value={quickCustomer.document_type} className={fieldCls}
                     onChange={(v) => setQuickCustomer(prev => ({ ...prev, document_type: v }))} />
-                  <input name="tax_id" value={quickCustomer.tax_id} onChange={handleQuickCustomerChange}
-                    placeholder="Número de documento" className={fieldCls} />
+                  <div className="flex gap-1.5 items-start">
+                    <input name="tax_id" value={quickCustomer.tax_id} onChange={handleQuickCustomerChange}
+                      placeholder="Número de documento" className={`${fieldCls} flex-1 min-w-0`} />
+                    {dianLookupAvailable && (
+                      <DianLookupButton documentType={quickCustomer.document_type} number={quickCustomer.tax_id}
+                        onResult={(data) => {
+                          setQuickCustomer(prev => applyDianToQuickCustomer(prev, data, { splitName: false }));
+                          toast.success('Datos DIAN cargados.');
+                        }} />
+                    )}
+                  </div>
                   <input type="email" name="email" value={quickCustomer.email} onChange={handleQuickCustomerChange}
                     placeholder="Correo (opcional)" className={fieldCls} />
                   <input name="phone" value={quickCustomer.phone} onChange={handleQuickCustomerChange}

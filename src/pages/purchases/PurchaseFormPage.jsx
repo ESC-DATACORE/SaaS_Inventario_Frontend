@@ -19,6 +19,7 @@ import { maxMarginFor, suggestedSalePrice, impliedMargin } from '../../utils/sal
 import { downloadPurchaseLinesTemplate, parsePurchaseLinesFile } from '../../utils/excelExport';
 import ProjectSelect from '../../components/projects/ProjectSelect';
 import { confirmDialog } from '../../utils/dialogs';
+import SupplierModal from '../../components/suppliers/SupplierModal';
 
 // Margen opcional de una línea: vacío = el producto conserva el suyo. Al
 // recibir la compra pasa al producto (backend: purchaseCost.service.js).
@@ -60,6 +61,8 @@ const PurchaseFormPage = () => {
   const maxMargin = maxMarginFor(marginMethod);
   const excelInputRef = useRef(null);
   const [importingExcel, setImportingExcel] = useState(false);
+  // Alta rápida de proveedor (con consulta DIAN) sin salir de la compra.
+  const [showNewSupplier, setShowNewSupplier] = useState(false);
   // Resultado de la última importación de Excel: filas que no se pudieron cargar.
   const [excelReport, setExcelReport] = useState(null);
 
@@ -715,6 +718,8 @@ const PurchaseFormPage = () => {
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Proveedor <span className="text-red-500">*</span>
               </label>
+              <div className="flex gap-2">
+              <div className="flex-1 min-w-0">
               <Combobox
                 placeholder="Buscar proveedor por nombre o NIT..."
                 items={suppliers}
@@ -737,6 +742,15 @@ const PurchaseFormPage = () => {
                   </div>
                 )}
               />
+              </div>
+              {!confirmedEdit && (
+                <button type="button" onClick={() => setShowNewSupplier(true)}
+                  className="px-3 border border-dashed border-blue-300 text-blue-600 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 text-sm whitespace-nowrap"
+                  title="Registrar un proveedor nuevo">
+                  + Nuevo
+                </button>
+              )}
+              </div>
             </div>
 
             <div>
@@ -1413,6 +1427,16 @@ const PurchaseFormPage = () => {
         </div>
       </form>
       </div>
+      {showNewSupplier && (
+        <SupplierModal
+          supplier={null}
+          onClose={() => setShowNewSupplier(false)}
+          onCreated={(s) => {
+            rememberSupplier(s);
+            handleFormChange({ target: { name: 'supplier_id', value: s.id }, supplier: s });
+          }}
+        />
+      )}
     </Layout>
   );
 };

@@ -13,10 +13,14 @@ import AttachmentsPanel, { SUPPLIER_KIND_KEYS } from '../attachments/Attachments
 import SupplierDocumentsPicker, { EMPTY_SUPPLIER_DOCS, uploadSupplierDocuments } from './SupplierDocumentsPicker';
 import { suppliersAPI } from '../../api/suppliers';
 import RutUploadBox from '../common/RutUploadBox';
+import DianLookupButton, { useDianLookupAvailability } from '../common/DianLookupButton';
 
 
-const SupplierModal = ({ supplier, onClose }) => {
+// onCreated(proveedor): opcional, recibe el proveedor recién creado (p. ej.
+// para dejarlo elegido en la compra que se está registrando).
+const SupplierModal = ({ supplier, onClose, onCreated }) => {
   const { createSupplier, updateSupplier, isLoading } = useSuppliersStore();
+  const dianLookupAvailable = useDianLookupAvailability();
 
   const [formData, setFormData] = useState({
     name: '',
@@ -176,8 +180,26 @@ const SupplierModal = ({ supplier, onClose }) => {
       if (!supplier && success.id && (newDocs.rut || newDocs.chamber)) {
         await uploadSupplierDocuments(success.id, newDocs);
       }
+      if (!supplier && success?.id) onCreated?.(success);
       onClose();
     }
+  };
+
+  // Consulta DIAN por NIT/cédula: trae nombre (razón social si es NIT) y
+  // correo de facturación. El correo ya escrito no se pisa.
+  const handleDianResult = (data) => {
+    const isCompany = data.customer_type === 'company';
+    const name = (isCompany ? data.business_name : data.full_name) || data.full_name || '';
+    setFormData((prev) => ({
+      ...prev,
+      name: name || prev.name,
+      business_name: isCompany ? (name || prev.business_name) : prev.business_name,
+      tax_id: data.tax_id || prev.tax_id,
+      document_type: data.document_type || prev.document_type,
+      person_type: prev.person_type || (isCompany ? 'juridica' : 'natural'),
+      email: prev.email || data.email || '',
+    }));
+    toast.success('Datos DIAN cargados. Completa contacto, dirección y datos fiscales.');
   };
 
   return (
@@ -247,14 +269,22 @@ const SupplierModal = ({ supplier, onClose }) => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   NIT/RUT
                 </label>
-                <input
-                  type="text"
-                  name="tax_id"
-                  value={formData.tax_id}
-                  onChange={handleChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  placeholder="NIT o RUT"
-                />
+                <div className="flex gap-2 items-start">
+                  <input
+                    type="text"
+                    name="tax_id"
+                    value={formData.tax_id}
+                    onChange={handleChange}
+                    className="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="NIT o RUT"
+                  />
+                  {!supplier && dianLookupAvailable && (
+                    <DianLookupButton documentType={formData.document_type || '31'} number={formData.tax_id} onResult={handleDianResult} />
+                  )}
+                </div>
+                {!supplier && dianLookupAvailable && !formData.document_type && (
+                  <p className="text-xs text-gray-400 mt-1">Se consulta como NIT; para cédula elige el tipo de documento abajo.</p>
+                )}
               </div>
 
               <div>

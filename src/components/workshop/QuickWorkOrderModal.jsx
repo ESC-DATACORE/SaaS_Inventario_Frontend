@@ -10,6 +10,7 @@ import { vehiclesApi, workOrdersApi } from '../../api/workshop';
 import useReceptionNotice from './receptionNotice';
 import useTenantStore from '../../store/tenantStore';
 import DocumentTypeSelect from '../../components/customers/DocumentTypeSelect';
+import DianLookupButton, { useDianLookupAvailability, applyDianToQuickCustomer } from '../common/DianLookupButton';
 import { meterUnitOf, defaultMeterUnit, defaultVehicleType, meterName } from '../../constants/vehicleTypes';
 
 /**
@@ -50,6 +51,7 @@ export default function QuickWorkOrderModal({ isOpen, onClose }) {
   const [custAutoFilled, setCustAutoFilled] = useState(false);
   const [showNewCustomer, setShowNewCustomer] = useState(false);
   const [newCustomer, setNewCustomer] = useState(EMPTY_CUSTOMER);
+  const dianLookupAvailable = useDianLookupAvailability();
 
   const configuredTypes = useTenantStore(s => s.vehicleTypes);
   const [mileage, setMileage] = useState('');
@@ -241,8 +243,17 @@ export default function QuickWorkOrderModal({ isOpen, onClose }) {
                   onChange={e => setNewCustomer(p => ({ ...p, mobile: e.target.value }))} />
                 <DocumentTypeSelect value={newCustomer.document_type} className={inputCls}
                   onChange={(v) => setNewCustomer(p => ({ ...p, document_type: v }))} />
-                <input value={newCustomer.tax_id} placeholder="Número de documento (opcional)" className={inputCls} autoComplete="off"
-                  onChange={e => setNewCustomer(p => ({ ...p, tax_id: e.target.value }))} />
+                <div className="flex gap-2 items-start">
+                  <input value={newCustomer.tax_id} placeholder="Número de documento (opcional)" className={`${inputCls} flex-1 min-w-0`} autoComplete="off"
+                    onChange={e => setNewCustomer(p => ({ ...p, tax_id: e.target.value }))} />
+                  {dianLookupAvailable && (
+                    <DianLookupButton documentType={newCustomer.document_type} number={newCustomer.tax_id}
+                      onResult={(data) => {
+                        setNewCustomer(p => applyDianToQuickCustomer(p, data));
+                        toast.success('Datos DIAN cargados. Completa el celular.');
+                      }} />
+                  )}
+                </div>
                 <input value={newCustomer.email} placeholder="Correo (opcional)" className={`${inputCls} sm:col-span-2`} type="email" inputMode="email" autoComplete="off"
                   onChange={e => setNewCustomer(p => ({ ...p, email: e.target.value }))} />
               </div>
