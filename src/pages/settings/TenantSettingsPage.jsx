@@ -20,7 +20,7 @@ import WorkshopBaysSettings from '../../components/settings/WorkshopBaysSettings
 import WorkOrderTypesSettings from '../../components/settings/WorkOrderTypesSettings';
 import WhatsAppSettingsTab from '../../components/settings/WhatsAppSettingsTab';
 import { invalidateRetentionCatalog } from '../../hooks/useRetentionCatalog';
-import { Building2, Receipt, ShoppingCart, Wrench, Landmark, MessageCircle, Printer, Package, FileText, ShieldCheck } from 'lucide-react';
+import { Building2, Receipt, ShoppingCart, Wrench, Landmark, MessageCircle, Printer, Package, FileText, ShieldCheck, CreditCard } from 'lucide-react';
 
 // Mismo texto que usa el PDF de cotización cuando el tenant no configuró el
 // suyo (backend/src/services/sales/quotePdfService.js#DEFAULT_TERMS).
@@ -733,6 +733,30 @@ const TenantSettingsPage = () => {
                 </Link>
             </div>
           </Card>
+
+          {/* Pagos en línea (Wompi) */}
+          {isAdmin && <Card>
+            <div className="p-6 flex items-center justify-between">
+              <div className="flex items-start gap-4">
+                <div className="flex-shrink-0 w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
+                  <CreditCard size={20} strokeWidth={2} />
+                </div>
+                <div>
+                  <p className="font-semibold text-gray-900">Pagos en línea (Wompi)</p>
+                  <p className="text-sm text-gray-500 mt-0.5">
+                    Tus clientes pagan facturas y remisiones con tarjeta, PSE o Nequi desde el correo, WhatsApp o el enlace del
+                    documento, y el abono se registra solo.
+                  </p>
+                </div>
+              </div>
+              <Link
+                  to="/settings/online-payments"
+                  className="flex-shrink-0 ml-4 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition-colors"
+                >
+                  Configurar →
+                </Link>
+            </div>
+          </Card>}
 
           {/* Facturación Electrónica DIAN */}
           {canConfigureDian && <Card>

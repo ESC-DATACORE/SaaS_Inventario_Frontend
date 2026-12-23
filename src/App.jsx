@@ -186,6 +186,8 @@ import NoBranchAssignedPage from './pages/branches/NoBranchAssignedPage';
 const TenantSettingsPage = lazy(() => import('./pages/settings/TenantSettingsPage'));
 const LabelPrintingSettingsPage = lazy(() => import('./pages/settings/LabelPrintingSettingsPage'));
 const PosPrintingSettingsPage = lazy(() => import('./pages/settings/PosPrintingSettingsPage'));
+const OnlinePaymentsSettingsPage = lazy(() => import('./pages/settings/OnlinePaymentsSettingsPage'));
+const PayOnlinePage = lazy(() => import('./pages/sales/PayOnlinePage'));
 const ReportsPage = lazy(() => import('./pages/reports/ReportsPage'));
 const ProfilePage = lazy(() => import('./pages/profile/ProfilePage'));
 const NexaApprovalsPage = lazy(() => import('./pages/nexa/NexaApprovalsPage'));
@@ -422,6 +424,8 @@ function App() {
         <Route path="/cotizacion/:token"   element={<QuotePublicPage />} />
         <Route path="/documento/:token"    element={<QuotePublicPage />} />
         <Route path="/public/quote/:token" element={<QuotePublicPage />} />
+        {/* Pago en línea (Wompi) del saldo de una factura o remisión. */}
+        <Route path="/pagar/:token"        element={<Suspense fallback={<Loading fullScreen />}><PayOnlinePage /></Suspense>} />
         <Route path="/agendar/:slug"       element={<PublicAppointmentPage />} />
         {/* Pantalla de taller para el TV de la sede (sin login). */}
         <Route path="/pantalla-taller/:token" element={<Suspense fallback={<div className="h-screen bg-zinc-950" />}><WorkshopDisplayPage /></Suspense>} />
@@ -712,6 +716,7 @@ function App() {
         {/* Perfiles de impresión de etiquetas: editar solo admin/gerente (lo controla la página y el backend). */}
         <Route path="settings/label-printing" element={<TenantRoute><Suspense fallback={<Loading fullScreen />}><LabelPrintingSettingsPage /></Suspense></TenantRoute>} />
         <Route path="settings/pos-printing" element={<TenantRoute><Suspense fallback={<Loading fullScreen />}><PosPrintingSettingsPage /></Suspense></TenantRoute>} />
+        <Route path="settings/online-payments" element={<TenantRoute roles={['admin']}><Suspense fallback={<Loading fullScreen />}><OnlinePaymentsSettingsPage /></Suspense></TenantRoute>} />
         <Route path="payment-batches" element={<TenantRoute module="treasury"><Suspense fallback={<Loading fullScreen />}><PaymentBatchesPage /></Suspense></TenantRoute>} />
         <Route path="payment-batches/:id" element={<TenantRoute module="treasury"><Suspense fallback={<Loading fullScreen />}><PaymentBatchDetailPage /></Suspense></TenantRoute>} />
         <Route path="approvals" element={<TenantRoute><Suspense fallback={<Loading fullScreen />}><ApprovalsPage /></Suspense></TenantRoute>} />

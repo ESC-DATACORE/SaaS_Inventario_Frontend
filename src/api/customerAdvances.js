@@ -31,6 +31,9 @@ export const customerAdvancesAPI = {
   // Anular un anticipo (antes de que tenga aplicaciones/devoluciones)
   void: (id, data) => api.post(`/customer-advances/${id}/void`, data),
 
+  // Corregir valor, medio o banco (mismo número ANT-): solo administrador
+  update: (id, data) => api.put(`/customer-advances/${id}`, data),
+
   // Reasignar saldo a otro cliente (solo contabilidad: admin/accountant)
   reassign: (id, data) => api.post(`/customer-advances/${id}/reassign`, data),
 

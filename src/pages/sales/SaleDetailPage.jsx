@@ -36,6 +36,7 @@ import CreditDebitNoteModal from '../../components/sales/CreditDebitNoteModal';
 import CompleteCustomerDianModal from '../../components/dian/CompleteCustomerDianModal';
 import { DianDetailPanel } from '../../components/dian/DianStatusBadge';
 import SaleRadianPanel from '../../components/sales/SaleRadianPanel';
+import OnlinePaymentPanel from '../../components/sales/OnlinePaymentPanel';
 import useTenantStore from '../../store/tenantStore';
 import toast from 'react-hot-toast';
 import DiagramMapEditor from '../../components/workshop/DiagramMapEditor';
@@ -1320,6 +1321,9 @@ export default function SaleDetailPage() {
                   </div>
                 </div>
               </div>
+
+              {/* Pago en línea (Wompi): enlace e intentos del cliente */}
+              {!isQuote && sale.status !== 'draft' && <OnlinePaymentPanel saleId={sale.id} paidAmount={sale.paid_amount} />}
 
               {/* Historial de Pagos */}
               {sale.payment_history && sale.payment_history.length > 0 && (

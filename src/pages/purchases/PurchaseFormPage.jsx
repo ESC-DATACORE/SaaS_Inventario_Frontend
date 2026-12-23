@@ -396,27 +396,15 @@ const PurchaseFormPage = () => {
     setProductSearch('');
   };
 
-  const addItem = () => {
-    if (flagMissing([
-      !currentItem.product_id && { field: 'item_product', label: 'Producto' },
-      !currentItem.quantity && { field: 'item_quantity', label: 'Cantidad' },
-      !currentItem.unit_cost && { field: 'item_unit_cost', label: 'Costo unitario' },
-    ], { title: 'Para agregar la línea falta' })) return;
-
-    const existingItemIndex = items.findIndex(item => item.product_id === currentItem.product_id);
-    
-    if (existingItemIndex >= 0) {
-      toast('Este producto ya está en la lista');
-      return;
-    }
-
+  // Línea lista para la tabla a partir de la fila "Agregar Productos".
+  const buildPendingLine = () => {
     // Costo con IVA incluido → antes de impuestos (IVA + INC de la línea).
     const line = costIncludesTax
       ? { ...currentItem, unit_cost: netOfTaxes(currentItem.unit_cost, currentItem.tax_rate, currentItem.inc_rate) }
       : currentItem;
     const totals = calculateItemTotals(line);
 
-    const newItem = {
+    return {
       ...line,
       product_name: currentItem._product_name || '',
       product_sku: currentItem._product_sku || '',
@@ -426,9 +414,16 @@ const PurchaseFormPage = () => {
       sale_price: '',
       ...totals
     };
+  };
 
-    setItems([...items, newItem]);
-    
+  // Faltantes de la fila "Agregar Productos" (para flagMissing).
+  const pendingLineMissing = () => [
+    !currentItem.product_id && { field: 'item_product', label: 'Producto' },
+    !currentItem.quantity && { field: 'item_quantity', label: 'Cantidad' },
+    !currentItem.unit_cost && { field: 'item_unit_cost', label: 'Costo unitario' },
+  ];
+
+  const resetPendingLine = () => {
     setCurrentItem({
       product_id: '',
       quantity: 1,
@@ -438,6 +433,16 @@ const PurchaseFormPage = () => {
       discount_percentage: 0
     });
     setProductSearch('');
+  };
+
+  const addItem = () => {
+    if (flagMissing(pendingLineMissing(), { title: 'Para agregar la línea falta' })) return;
+    if (items.some(item => item.product_id === currentItem.product_id)) {
+      toast('Este producto ya está en la lista');
+      return;
+    }
+    setItems([...items, buildPendingLine()]);
+    resetPendingLine();
   };
 
   // Importar líneas desde Excel: se buscan los códigos (SKU, código de barras o
@@ -581,6 +586,21 @@ const PurchaseFormPage = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    // Producto elegido en "Agregar Productos" sin pulsar Agregar: antes se
+    // perdía en silencio al guardar (la corrección de una compra borraba lo
+    // viejo y no entraba lo nuevo). Ahora entra con la compra.
+    let lines = items;
+    if (currentItem.product_id) {
+      if (flagMissing(pendingLineMissing(), { title: 'Al producto que estás agregando le falta' })) return;
+      if (items.some(it => it.product_id === currentItem.product_id)) {
+        toast('El producto que estás agregando ya está en la lista: pulsa Agregar o límpialo antes de guardar');
+        return;
+      }
+      lines = [...items, buildPendingLine()];
+      setItems(lines);
+      resetPendingLine();
+    }
+
     const badMargin = (it) => marginOrNull(it.profit_margin_pct) !== null
       && !(marginOrNull(it.profit_margin_pct) >= 0 && marginOrNull(it.profit_margin_pct) <= maxMargin);
     // Las líneas precargadas desde un pedido pueden llegar en 0 (producto sin
@@ -595,9 +615,9 @@ const PurchaseFormPage = () => {
       missingInvoice && { field: 'invoice_number', label: 'Número de factura (o elige «Orden» si aún no llega)' },
       formData.freightThirdParty && !formData.freight_supplier_id && toInteger(formData.shipping_cost, 0) > 0
         && { field: 'freight_supplier_id', label: 'Transportadora que cobra el flete' },
-      items.length === 0 && { field: 'item_product', label: 'Al menos un producto' },
-      ...items.map((it, i) => sinCosto(it) && { field: `items.${i}.unit_cost`, label: `Costo unitario de ${it.product_name}` }),
-      ...items.map((it, i) => badMargin(it) && { field: `items.${i}.profit_margin_pct`, label: `Margen de ${it.product_name} (0 a ${maxMargin} %)` }),
+      lines.length === 0 && { field: 'item_product', label: 'Al menos un producto' },
+      ...lines.map((it, i) => sinCosto(it) && { field: `items.${i}.unit_cost`, label: `Costo unitario de ${it.product_name}` }),
+      ...lines.map((it, i) => badMargin(it) && { field: `items.${i}.profit_margin_pct`, label: `Margen de ${it.product_name} (0 a ${maxMargin} %)` }),
     ])) return;
 
     const purchaseData = {
@@ -609,7 +629,7 @@ const PurchaseFormPage = () => {
       invoice_date: formData.invoice_number ? (formData.invoice_date || null) : null,
       payment_terms: formData.payment_terms === '' ? null : parseInt(formData.payment_terms),
       due_date: formData.due_date === '' ? null : formData.due_date,
-      items: items.map(item => ({
+      items: lines.map(item => ({
         product_id: item.product_id,
         quantity: toInteger(item.quantity),
         unit_cost: round2(toNumber(item.unit_cost, 0)),

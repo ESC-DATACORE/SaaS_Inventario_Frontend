@@ -28,7 +28,8 @@ import Pagination from '../../components/common/Pagination';
 import useUrlPageSync from '../../hooks/useUrlPageSync';
 import { getPreferredPageSize } from '../../utils/pageSize';
 import useIsManagement from '../../hooks/useIsManagement';
-import { MoreVertical, Eye, Undo2, ArrowLeftRight, Ban, FileText, Printer } from 'lucide-react';
+import { MoreVertical, Eye, Undo2, ArrowLeftRight, Ban, FileText, Printer, Pencil } from 'lucide-react';
+import CorrectPaymentModal from '../../components/finance/CorrectPaymentModal';
 import useAuthStore from '../../store/authStore';
 import { openAdvancePdf, printAdvanceTicket, posPrinterEnabled } from '../../utils/advanceReceipt';
 
@@ -52,6 +53,16 @@ const formatDate = (date) => {
 
 const CustomerAdvancesPage = () => {
   const tenantId = useAuthStore((s) => s.user?.tenant_id);
+  // Corregir valor/medio/banco: solo administrador (checkRole('admin') en el backend).
+  const isAdmin = useAuthStore((s) => s.user?.role) === 'admin';
+  const [editTarget, setEditTarget] = useState(null);
+  const submitEdit = async ({ action, ...body }) => {
+    const res = await customerAdvancesAPI.update(editTarget.id, body);
+    toast.success(res.data.message);
+    if (res.data.warning) toast.error(res.data.warning, { duration: 8000 });
+    setEditTarget(null);
+    loadData();
+  };
   const posEnabled = posPrinterEnabled(tenantId);
   const [loading, setLoading] = useState(true);
   const [advances, setAdvances] = useState([]);
@@ -383,6 +394,10 @@ const CustomerAdvancesPage = () => {
                               },
                               // Los anticipos que vienen de una OT o de una devolución no se anulan (no
                               // tienen asiento de recepción propio): se aplican o se devuelven.
+                              // Corregir: mismas condiciones que anular (anticipo sin usar), solo admin.
+                              isAdmin && !adv.work_order_id && !adv.customer_return_id && adv.status === 'active' && parseFloat(adv.applied_amount) === 0 && parseFloat(adv.refunded_amount) === 0 && !parseFloat(adv.reassigned_amount || 0) && !adv.reassigned_from_id && {
+                                label: 'Corregir valor o medio de pago', icon: Pencil, onClick: () => setEditTarget(adv), className: 'text-amber-700',
+                              },
                               canManage && !adv.work_order_id && !adv.customer_return_id && adv.status === 'active' && parseFloat(adv.applied_amount) === 0 && parseFloat(adv.refunded_amount) === 0 && !parseFloat(adv.reassigned_amount || 0) && !adv.reassigned_from_id && {
                                 label: 'Anular', icon: Ban, onClick: () => { setVoidTarget(adv); setVoidReason(''); }, className: 'text-red-700',
                               },
@@ -533,6 +548,17 @@ const CustomerAdvancesPage = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {editTarget && (
+        <CorrectPaymentModal
+          mode="edit"
+          title={`anticipo ${editTarget.advance_number}`}
+          initial={editTarget}
+          concept="anticipos"
+          onClose={() => setEditTarget(null)}
+          onSubmit={submitEdit}
+        />
       )}
 
       {/* Anular */}

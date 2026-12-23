@@ -475,12 +475,20 @@ export default function QuotePublicPage() {
           </div>
         )}
 
-        {/* ── Pie: PDF y contacto ──────────────────────────────────── */}
+        {/* ── Pie: PDF, pago en línea y contacto ───────────────────── */}
         <footer className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 text-sm">
-          <a href={doc.pdf_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium ring-1 ring-stone-300 bg-white hover:bg-stone-50">
-            <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            Descargar PDF
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <a href={doc.pdf_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-medium ring-1 ring-stone-300 bg-white hover:bg-stone-50">
+              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              Descargar PDF
+            </a>
+            {!isQuote && doc.online_pay_url && (
+              <a href={doc.online_pay_url} className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-semibold text-white hover:opacity-90" style={{ backgroundColor: accent }}>
+                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></svg>
+                Pagar en línea
+              </a>
+            )}
+          </div>
           <div className="flex items-center gap-3 text-stone-500">
             {tenant.email && <a href={`mailto:${tenant.email}`} className="hover:text-stone-800">{tenant.email}</a>}
             {tenant.phone && <a href={`tel:${tenant.phone}`} className="hover:text-stone-800 sm:hidden">{tenant.phone}</a>}

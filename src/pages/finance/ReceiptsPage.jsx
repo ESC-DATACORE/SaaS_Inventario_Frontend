@@ -7,7 +7,8 @@ import Layout from '../../components/layout/Layout';
 import Pagination from '../../components/common/Pagination';
 import useUrlPageSync from '../../hooks/useUrlPageSync';
 import { getPreferredPageSize } from '../../utils/pageSize';
-import { DocumentTextIcon, MagnifyingGlassIcon, PrinterIcon } from '@heroicons/react/24/outline';
+import { DocumentTextIcon, MagnifyingGlassIcon, PrinterIcon, PencilSquareIcon, NoSymbolIcon } from '@heroicons/react/24/outline';
+import CorrectPaymentModal from '../../components/finance/CorrectPaymentModal';
 import useAuthStore from '../../store/authStore';
 import { getPosSettings, printPosDocument } from '../../utils/posPrinting';
 
@@ -65,6 +66,29 @@ const ReceiptsPage = () => {
   useUrlPageSync(page, setPage);
 
   const tenantId = useAuthStore((s) => s.user?.tenant_id);
+  // Corregir / anular recibos: solo administrador (checkRole('admin') en el backend).
+  const isAdmin = useAuthStore((s) => s.user?.role) === 'admin';
+  const [correction, setCorrection] = useState(null); // { mode, receipt }
+
+  const openCorrection = async (receipt, mode) => {
+    try {
+      // El detalle trae la cuenta bancaria del pago (vive en el documento).
+      const res = await receiptsAPI.getById(receipt.id);
+      setCorrection({ mode, receipt: res.data.data });
+    } catch {
+      toast.error('No se pudo cargar el recibo');
+    }
+  };
+
+  const submitCorrection = async (data) => {
+    const { receipt } = correction;
+    const { action, ...body } = data;
+    const res = action === 'void' ? await receiptsAPI.void(receipt.id, body) : await receiptsAPI.update(receipt.id, body);
+    toast.success(res.data.message);
+    if (res.data.warning) toast.error(res.data.warning, { duration: 8000 });
+    setCorrection(null);
+    loadData();
+  };
   const posEnabled = getPosSettings(tenantId).enabled;
   const printTicket = async (receipt) => {
     try {
@@ -92,7 +116,7 @@ const ReceiptsPage = () => {
       <div className="p-4 md:p-6 space-y-6">
         <div>
           <h1 className="text-xl md:text-2xl font-bold text-gray-900">Recibos</h1>
-          <p className="text-sm text-gray-500 mt-1">Recibos de caja emitidos por cada pago/abono de Ventas y Taller</p>
+          <p className="text-sm text-gray-500 mt-1">Recibos de caja emitidos por cada pago/abono de Ventas y Taller{isAdmin ? ' · Como administrador puedes corregir o anular un recibo; conserva su número' : ''}</p>
         </div>
 
         {loadError && (
@@ -181,9 +205,20 @@ const ReceiptsPage = () => {
                       <td className="px-4 py-3 text-sm text-gray-600 whitespace-nowrap capitalize">{r.method || '—'}</td>
                       <td className="px-4 py-3 text-sm font-semibold text-gray-900 whitespace-nowrap">{formatCurrency(r.amount)}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${r.status === 'voided' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-800'}`}>
+                        <span
+                          title={r.status === 'voided' && r.voided_reason ? `Motivo: ${r.voided_reason}` : undefined}
+                          className={`text-xs font-medium px-2 py-0.5 rounded-full ${r.status === 'voided' ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-800'}`}
+                        >
                           {r.status === 'voided' ? 'Anulado' : 'Activo'}
                         </span>
+                        {r.status !== 'voided' && r.correction_history?.length > 0 && (
+                          <span
+                            title={r.correction_history.map((c) => `${localeDate(c.at, { day: '2-digit', month: '2-digit', year: 'numeric' })}: ${formatCurrency(c.before?.amount)} ${c.before?.method || ''} → ${formatCurrency(c.after?.amount)} ${c.after?.method || ''} — ${c.reason}`).join('\n')}
+                            className="ml-1 text-xs font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800"
+                          >
+                            Corregido
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         {posEnabled && (
@@ -201,6 +236,22 @@ const ReceiptsPage = () => {
                         >
                           <DocumentTextIcon className="w-4 h-4" /> Ver PDF
                         </button>
+                        {isAdmin && r.status === 'active' && (
+                          <>
+                            <button
+                              onClick={() => openCorrection(r, 'edit')}
+                              className="inline-flex items-center gap-1 ml-3 text-xs font-medium text-amber-700 hover:text-amber-900"
+                            >
+                              <PencilSquareIcon className="w-4 h-4" /> Corregir
+                            </button>
+                            <button
+                              onClick={() => openCorrection(r, 'void')}
+                              className="inline-flex items-center gap-1 ml-3 text-xs font-medium text-red-600 hover:text-red-800"
+                            >
+                              <NoSymbolIcon className="w-4 h-4" /> Anular
+                            </button>
+                          </>
+                        )}
                       </td>
                     </tr>
                   ))
@@ -222,6 +273,20 @@ const ReceiptsPage = () => {
           )}
         </div>
       </div>
+      {correction && (
+        <CorrectPaymentModal
+          mode={correction.mode}
+          title={`recibo ${correction.receipt.receipt_number}`}
+          initial={correction.receipt}
+          concept={correction.receipt.source_type === 'work_order' ? 'taller' : null}
+          saleId={correction.receipt.source_type === 'sale' ? correction.receipt.source_id : null}
+          note={correction.receipt.cash_session?.status === 'closed'
+            ? 'La caja de ese día ya está cerrada: su cuadre guardado no cambia; la corrección queda en el asiento y en el historial del recibo.'
+            : null}
+          onClose={() => setCorrection(null)}
+          onSubmit={submitCorrection}
+        />
+      )}
     </Layout>
   );
 };
