@@ -131,7 +131,7 @@ export default function DianStatusBadge({
       {/* Badge */}
       <div className="relative">
         <button
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium
+          className={`inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium
             border cursor-pointer ${config.className} ${loading ? 'opacity-50' : ''}`}
           onMouseEnter={() => setTooltip(true)}
           onMouseLeave={() => setTooltip(false)}

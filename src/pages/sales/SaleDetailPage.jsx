@@ -975,7 +975,9 @@ export default function SaleDetailPage() {
                   ) : (
                     <div>
                       <p className="text-sm text-gray-600">Método de Pago</p>
-                      <p className="font-medium">{getPaymentMethodLabel(sale.payment_method)}</p>
+                      <p className="font-medium">
+                        {getPaymentMethodLabel(sale.payment_method) || (sale.payment_form === 'credito' ? 'Sin pagos registrados' : '—')}
+                      </p>
                     </div>
                   )}
                   {sale.payment_form && (

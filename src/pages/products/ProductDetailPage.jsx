@@ -21,6 +21,7 @@ import { productsAPI } from '../../api/products';
 import useAuthStore from '../../store/authStore';
 import { productSalePrice } from '../../utils/salePricing';
 import { localeDate } from '../../utils/formatters';
+import { unitLabel } from '../../constants/unitsOfMeasure';
 
 const COP = (n) =>
   new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n || 0);
@@ -209,14 +210,14 @@ export default function ProductDetailPage() {
         </div>
 
         {/* Tabs */}
-        <div className="border-b border-gray-200 flex gap-1">
+        <div className="border-b border-gray-200 flex gap-1 overflow-x-auto">
           {TABS.map((t) => {
             const Icon = t.icon;
             return (
               <button
                 key={t.key}
                 onClick={() => setActiveTab(t.key)}
-                className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                className={`flex shrink-0 items-center gap-2 whitespace-nowrap px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
                   activeTab === t.key
                     ? 'border-blue-600 text-blue-700'
                     : 'border-transparent text-gray-500 hover:text-gray-700'
@@ -241,7 +242,7 @@ export default function ProductDetailPage() {
                 <DetailRow label="Descripción" value={product.description || '—'} />
                 <DetailRow label="Marca" value={product.brand || '—'} />
                 <DetailRow label="Categoría" value={product.category?.name || '—'} />
-                <DetailRow label="Unidad" value={product.unit_of_measure || '—'} />
+                <DetailRow label="Unidad" value={unitLabel(product.unit_of_measure) || '—'} />
                 <DetailRow label="Tipo" value={product.product_type} />
                 {product.vehicle && (
                   <div className="pt-2">
@@ -259,7 +260,7 @@ export default function ProductDetailPage() {
               <div className="space-y-4">
                 <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Inventario y Precios</h3>
                 <DetailRow label="Precio base" value={COP(product.base_price)} />
-                <DetailRow label="Precio venta" value={COP(product.sale_price)} />
+                <DetailRow label="Precio venta" value={COP(productSalePrice(product))} />
                 <DetailRow label="Costo promedio" value={COP(product.average_cost)} />
                 <DetailRow
                   label="Último costo de compra"

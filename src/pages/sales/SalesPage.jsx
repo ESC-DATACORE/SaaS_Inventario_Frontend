@@ -575,7 +575,7 @@ export default function SalesPage() {
           confirmText="Facturar"
         />
 
-        <div id="tour-sales-table" className="bg-white dark:bg-graphite rounded-lg border border-gray-200 dark:border-white/10 overflow-hidden">
+        <div id="tour-sales-table" className="bg-white dark:bg-graphite rounded-lg border border-gray-200 dark:border-white/10 overflow-x-auto">
           {total > 0 && (
             <Pagination
               variant="top"

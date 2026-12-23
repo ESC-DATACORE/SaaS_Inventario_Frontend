@@ -8,6 +8,7 @@ function CategoryFormModal({ isOpen, onClose, onSave, category, categories }) {
     description: '',
     parent_id: '',
     is_active: true,
+    is_vehicle: false,
     commission_category_id: ''
   });
 
@@ -33,6 +34,7 @@ function CategoryFormModal({ isOpen, onClose, onSave, category, categories }) {
         description: category.description || '',
         parent_id: category.parent_id || '',
         is_active: category.is_active !== undefined ? category.is_active : true,
+        is_vehicle: !!category.is_vehicle,
         commission_category_id: category.commission_category_id || ''
       });
     } else {
@@ -41,6 +43,7 @@ function CategoryFormModal({ isOpen, onClose, onSave, category, categories }) {
         description: '',
         parent_id: '',
         is_active: true,
+        is_vehicle: false,
         commission_category_id: ''
       });
     }
@@ -98,6 +101,7 @@ function CategoryFormModal({ isOpen, onClose, onSave, category, categories }) {
       description: formData.description.trim() || null,
       parent_id: formData.parent_id || null,
       is_active: formData.is_active,
+      is_vehicle: formData.is_vehicle,
       commission_category_id: formData.commission_category_id || null
     };
 
@@ -260,6 +264,26 @@ function CategoryFormModal({ isOpen, onClose, onSave, category, categories }) {
             Si esta categoría de catálogo es un servicio (ej. "Frenos"), mapeala a su categoría de
             comisión para que el técnico gane el % correcto al agregarla a una OT.
           </p>
+        </div>
+
+        {/* Vehículos */}
+        <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+          <label className="flex items-center cursor-pointer">
+            <input
+              type="checkbox"
+              name="is_vehicle"
+              checked={formData.is_vehicle}
+              onChange={handleChange}
+              className="w-5 h-5 text-purple-600 border-gray-300 rounded focus:ring-purple-500"
+              disabled={isSubmitting}
+            />
+            <div className="ml-3">
+              <span className="text-sm font-semibold text-gray-700">Los productos de esta categoría son vehículos</span>
+              <p className="text-xs text-gray-500">
+                Por ejemplo "MOTOS". El efectivo de sus ventas va a la caja que recibe venta de vehículos. Aplica también a sus subcategorías.
+              </p>
+            </div>
+          </label>
         </div>
 
         {/* Estado */}

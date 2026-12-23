@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { qtyInWarehouse, otherWarehousesWithStock, transferLink, warehousesText } from '../../utils/warehouseStock';
+import { unitShort } from '../../constants/unitsOfMeasure';
 
 const fmt = (n) => Number(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 4 });
 
@@ -58,20 +59,21 @@ export function WarehouseStockTable({ stock, unit, productId }) {
           <thead className="bg-gray-50 text-xs text-gray-500 uppercase">
             <tr>
               <th className="px-3 py-2 text-left">Bodega</th>
-              <th className="px-3 py-2 text-left">Sede</th>
-              <th className="px-3 py-2 text-right">Cantidad</th>
+              <th className="hidden sm:table-cell px-3 py-2 text-left">Sede</th>
+              <th className="px-3 py-2 text-right whitespace-nowrap">Cantidad</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {rows.map((w) => (
               <tr key={w.warehouse_id} className={w.here ? 'bg-blue-50/60' : ''}>
-                <td className="px-3 py-2 text-gray-900">
+                <td className="px-3 py-2 text-gray-900 whitespace-normal">
                   {w.warehouse_name}
                   {w.here && <span className="ml-2 text-xs font-medium text-blue-700">tu sede</span>}
                   {!w.is_active && <span className="ml-2 text-xs text-gray-400">(inactiva)</span>}
+                  {w.branch_name && <span className="block sm:hidden text-xs text-gray-500">{w.branch_name}</span>}
                 </td>
-                <td className="px-3 py-2 text-gray-600">{w.branch_name || '—'}</td>
-                <td className={`px-3 py-2 text-right font-semibold ${qtyColor(w.qty)}`}>{fmt(w.qty)} {unit || ''}</td>
+                <td className="hidden sm:table-cell px-3 py-2 text-gray-600">{w.branch_name || '—'}</td>
+                <td className={`px-3 py-2 text-right font-semibold whitespace-nowrap ${qtyColor(w.qty)}`}>{fmt(w.qty)} {unitShort(unit)}</td>
               </tr>
             ))}
             {rows.length === 0 && (
@@ -80,8 +82,9 @@ export function WarehouseStockTable({ stock, unit, productId }) {
           </tbody>
           <tfoot className="bg-gray-50">
             <tr>
-              <td className="px-3 py-2 font-semibold text-gray-700" colSpan={2}>Total empresa</td>
-              <td className="px-3 py-2 text-right font-bold text-gray-900">{fmt(total)} {unit || ''}</td>
+              <td className="px-3 py-2 font-semibold text-gray-700">Total empresa</td>
+              <td className="hidden sm:table-cell" />
+              <td className="px-3 py-2 text-right font-bold text-gray-900 whitespace-nowrap">{fmt(total)} {unitShort(unit)}</td>
             </tr>
           </tfoot>
         </table>
