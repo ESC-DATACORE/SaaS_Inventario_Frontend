@@ -81,6 +81,8 @@ export default function SaleDetailPage() {
   const [copyingLink, setCopyingLink] = useState(false);
   const [showConfirmWithPayment, setShowConfirmWithPayment] = useState(false);
   const [confirmingPayment, setConfirmingPayment] = useState(false);
+  // Confirmada con "En línea": ventana con el enlace de pago para copiar / WhatsApp.
+  const [showPayLink, setShowPayLink] = useState(false);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [showRetentions, setShowRetentions] = useState(false);
   const [lastPaymentIndex, setLastPaymentIndex] = useState(null);
@@ -301,6 +303,7 @@ export default function SaleDetailPage() {
       await fetchSaleById(id);
       if (wasConfirmed) printNewPayments(previousPaymentIds);
       else posPrint('sale', id, { auto: true, waitForDian: currentSale?.document_type === 'factura' });
+      if (saleConfirmData.online_payment) setShowPayLink(true);
       return true;
     } catch (error) {
       const data = error.response?.data || {};
@@ -595,7 +598,7 @@ export default function SaleDetailPage() {
       efectivo: 'Efectivo', cash: 'Efectivo',
       tarjeta: 'Tarjeta', credit_card: 'T. Crédito', debit_card: 'T. Débito',
       transferencia: 'Transferencia', transfer: 'Transferencia',
-      credito: 'Crédito', check: 'Cheque',
+      credito: 'Crédito', check: 'Cheque', online: 'En línea',
     };
     return labels[method] || method;
   };
@@ -1322,8 +1325,8 @@ export default function SaleDetailPage() {
                 </div>
               </div>
 
-              {/* Pago en línea (Wompi): enlace e intentos del cliente */}
-              {!isQuote && sale.status !== 'draft' && <OnlinePaymentPanel saleId={sale.id} paidAmount={sale.paid_amount} />}
+              {/* Pago en línea (Wompi): enlace e intentos del cliente; en borrador explica que hay que confirmar */}
+              {!isQuote && <OnlinePaymentPanel saleId={sale.id} paidAmount={sale.paid_amount} />}
 
               {/* Historial de Pagos */}
               {sale.payment_history && sale.payment_history.length > 0 && (
@@ -1571,7 +1574,22 @@ export default function SaleDetailPage() {
             customerId={enabledModules?.includes('receivables') ? sale?.customer_id : null}
             canCreateAdvance={!!sale?.customer_id && !!enabledModules?.includes('receivables')}
             allowCredit={String(sale?.customer_tax_id || '').trim() !== '222222222222' && !!sale?.customer_id}
+            allowOnlinePayment={!isQuote}
           />
+
+          {showPayLink && (
+            <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowPayLink(false)}>
+              <div className="w-full max-w-lg space-y-3" onClick={(e) => e.stopPropagation()}>
+                <OnlinePaymentPanel saleId={sale.id} paidAmount={sale.paid_amount} />
+                <div className="flex justify-end">
+                  <button type="button" onClick={() => setShowPayLink(false)}
+                    className="px-4 py-2 rounded-lg bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 text-sm font-medium">
+                    Listo
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
           <CustomerQuickViewModal
             isOpen={viewingCustomer && !!sale?.customer_id}

@@ -9,6 +9,7 @@ export const onlinePaymentsAPI = {
   test: () => api.post('/online-payments/config/test'),
   remove: () => api.delete('/online-payments/config'),
   // { available, balance, pay_url, transactions }
+  status: () => api.get('/online-payments/status'),
   saleInfo: (saleId) => api.get(`/online-payments/sales/${saleId}`),
   sendWhatsApp: (saleId) => api.post(`/online-payments/sales/${saleId}/whatsapp`),
 };

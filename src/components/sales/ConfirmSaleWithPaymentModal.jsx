@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { XMarkIcon, CreditCardIcon, BanknotesIcon, DevicePhoneMobileIcon, CalendarDaysIcon, ClockIcon, PlusIcon, TrashIcon, WalletIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
 import NumericInput from '../inputs/NumericInput';
 import { customerAdvancesAPI } from '../../api/customerAdvances';
+import { onlinePaymentsAPI } from '../../api/onlinePayments';
 import BankAccountSelect from '../accounting/BankAccountSelect';
 import CashBoxSelect from '../finance/CashBoxSelect';
 import { localeDate } from '../../utils/formatters';
@@ -106,6 +107,9 @@ const ConfirmSaleWithPaymentModal = ({
   // concepto ('taller' al facturar una OT) dicen cuál sugiere la regla.
   saleId = null,
   cashBoxConcept = null,
+  // Ofrecer "En línea" (el cliente paga con el enlace de Wompi): solo en
+  // ventas y si la empresa tiene los pagos en línea activos.
+  allowOnlinePayment = false,
 }) => {
   const isPaymentMode = mode === 'payment';
   const blockCredit = !isPaymentMode && !allowCredit;
@@ -121,6 +125,16 @@ const ConfirmSaleWithPaymentModal = ({
   const [bankAccountId, setBankAccountId] = useState(null);
   const [cashBoxId, setCashBoxId] = useState(null);
   const [excessToAdvance, setExcessToAdvance] = useState(false);
+  const [onlineAvailable, setOnlineAvailable] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !allowOnlinePayment || mode !== 'confirm') { setOnlineAvailable(false); return; }
+    let alive = true;
+    onlinePaymentsAPI.status()
+      .then((res) => { if (alive) setOnlineAvailable(!!res.data?.data?.available); })
+      .catch(() => { if (alive) setOnlineAvailable(false); });
+    return () => { alive = false; };
+  }, [isOpen, allowOnlinePayment, mode]);
 
   // Mixed payment state
   const [mixedRows, setMixedRows] = useState([emptyMixedRow(), emptyMixedRow()]);
@@ -208,7 +222,7 @@ const ConfirmSaleWithPaymentModal = ({
 
   useEffect(() => {
     if (paymentType === 'full')    setPaidAmount(effectiveTotal);
-    if (paymentType === 'credit')  setPaidAmount(0);
+    if (paymentType === 'credit' || paymentType === 'online') setPaidAmount(0);
     if (paymentType === 'partial' && paidAmount === effectiveTotal) setPaidAmount(Math.round(effectiveTotal / 2));
     setCashReceived('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -273,6 +287,20 @@ const ConfirmSaleWithPaymentModal = ({
         document_type: docType,
         payment_method: 'cash',
         paid_amount: 0,
+        advance_applications: advanceApplications,
+      });
+      return;
+    }
+
+    // En línea: se confirma sin pago; el saldo lo paga el cliente con el
+    // enlace de Wompi (vence hoy) y el pago entra solo al aprobarse.
+    if (paymentType === 'online') {
+      onConfirm({
+        document_type: docType,
+        payment_method: 'online',
+        paid_amount: 0,
+        credit_days: 0,
+        online_payment: true,
         advance_applications: advanceApplications,
       });
       return;
@@ -454,12 +482,13 @@ const ConfirmSaleWithPaymentModal = ({
               {/* Tipo de pago */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-3">Tipo de Pago</label>
-                <div className={`grid grid-cols-2 gap-2 ${isPaymentMode ? 'sm:grid-cols-3' : 'sm:grid-cols-4'}`}>
+                <div className={`grid grid-cols-2 gap-2 ${isPaymentMode ? 'sm:grid-cols-3' : onlineAvailable ? 'sm:grid-cols-5' : 'sm:grid-cols-4'}`}>
                   {[
                     { key: 'full',    label: 'Contado',  color: 'green',  emoji: '✅' },
                     !blockCredit && { key: 'partial', label: 'Parcial',  color: 'yellow', emoji: '🕐' },
                     !isPaymentMode && !blockCredit && { key: 'credit',  label: 'Crédito',  color: 'red',    emoji: '📋' },
                     { key: 'mixed',   label: 'Mixto',    color: 'purple', emoji: '🔀' },
+                    onlineAvailable && { key: 'online', label: 'En línea', color: 'sky', emoji: '💳' },
                   ].filter(Boolean).map(({ key, label, color, emoji }) => (
                     <button key={key} type="button" onClick={() => setPaymentType(key)}
                       className={`px-3 py-2.5 rounded-lg border-2 text-sm font-medium transition-all flex flex-col items-center gap-0.5 ${
@@ -474,11 +503,24 @@ const ConfirmSaleWithPaymentModal = ({
                 </div>
                 {blockCredit && (
                   <p className="mt-2 text-xs text-amber-700">
-                    Venta a CONSUMIDOR FINAL: debe pagarse completa. Para dejar saldo a crédito asigna el cliente real.
+                    Venta a CONSUMIDOR FINAL: debe pagarse completa{onlineAvailable ? ' (o en línea con el enlace de pago)' : ''}. Para dejar saldo a crédito asigna el cliente real.
                   </p>
                 )}
               </div>
 
+              {paymentType === 'online' && (
+                <div className="rounded-xl border-2 border-sky-100 bg-sky-50 p-4 text-sm text-sky-800 space-y-1">
+                  <p className="font-semibold">El cliente paga con el enlace de pago en línea (tarjeta, PSE, Nequi…).</p>
+                  <p>
+                    Se confirma sin registrar pago. Al terminar te mostramos el enlace para copiarlo o enviarlo por WhatsApp;
+                    cuando Wompi apruebe el pago, el recibo y el asiento se registran solos.
+                  </p>
+                  <p className="text-sky-700">Saldo a pagar en línea: <strong>${effectiveTotal.toLocaleString('es-CO')}</strong></p>
+                </div>
+              )}
+
+              {paymentType !== 'online' && (
+              <>
               {/* ── PAGO MIXTO ── */}
               {paymentType === 'mixed' && (
                 <div className="rounded-xl border-2 border-purple-100 bg-purple-50 p-4 space-y-3">
@@ -800,6 +842,9 @@ const ConfirmSaleWithPaymentModal = ({
                     </div>
                   )}
                 </div>
+              )}
+
+              </>
               )}
 
               {paymentType === 'credit' && (

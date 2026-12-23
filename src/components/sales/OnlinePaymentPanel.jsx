@@ -56,7 +56,12 @@ export default function OnlinePaymentPanel({ saleId, paidAmount }) {
           </div>
         </div>
       ) : (
-        <p className="text-sm text-gray-500">{info.balance > 0 ? 'Los pagos en línea están desactivados.' : 'Este documento no tiene saldo por pagar.'}</p>
+        <p className="text-sm text-gray-500">{
+          !info.available ? 'Los pagos en línea están desactivados.'
+            : info.reason === 'not_payable_status' ? 'Confirma el documento para generar el enlace de pago: un borrador no se puede pagar en línea.'
+            : info.reason === 'not_payable_type' ? 'Este tipo de documento no se paga en línea.'
+            : 'Este documento ya está pagado: no tiene saldo para cobrar en línea.'
+        }</p>
       )}
 
       {info.transactions?.length > 0 && (

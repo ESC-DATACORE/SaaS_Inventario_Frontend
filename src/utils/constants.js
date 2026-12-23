@@ -39,6 +39,7 @@ export const PAYMENT_METHOD_LABELS = Object.freeze({
   tarjeta: 'Tarjeta',
   cheque: 'Cheque',
   pse: 'PSE',
+  online: 'En línea',
 });
 
 // PQRS Types
