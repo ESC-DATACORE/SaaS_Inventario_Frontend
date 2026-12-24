@@ -96,13 +96,15 @@ export default function useWhatsAppPitbox() {
 
   // Envío que el backend devolvió como wa.me sin pestaña abierta. `reason` es
   // el fallback_reason del backend (ver services/whatsappDelivery.js).
-  const notifyWaMeFallback = useCallback(({ phone, waLink, reason }) => {
+  const notifyWaMeFallback = useCallback(({ phone, waLink, reason, detail }) => {
     phone = phone || waLink.match(/wa\.me\/(\d+)/)?.[1];
     const pitboxFailed = reason === 'window_closed' || reason === 'error';
     const text = reason === 'window_closed'
       ? 'El cliente no te ha escrito en las últimas 24 h: envíale una plantilla desde el chat o ábrelo en WhatsApp.'
       : pitboxFailed
-        ? 'No salió por WhatsApp Pitbox (falló la conexión con Meta).'
+        ? (detail
+          ? `No salió por WhatsApp Pitbox. Meta respondió: ${detail}`
+          : 'No salió por WhatsApp Pitbox (falló la conexión con Meta).')
         : 'Mensaje listo para enviar por WhatsApp.';
     toast((t) => (
       <ChatToast t={t} text={text}
@@ -121,7 +123,7 @@ export default function useWhatsAppPitbox() {
       win.location.href = waLink;
     } else {
       win?.close();
-      if (waLink) notifyWaMeFallback({ waLink, reason: result.fallback_reason });
+      if (waLink) notifyWaMeFallback({ waLink, reason: result.fallback_reason, detail: result.fallback_detail });
       else toast.error(result?.error || 'No se pudo generar el enlace de WhatsApp.');
     }
   }, [notifyWaMeFallback]);
