@@ -196,6 +196,20 @@ api.interceptors.response.use(
     // TENANT_INACTIVE viajan con status 403 y si no, caerían en el mensaje
     // genérico de "no tienes permisos", que es engañoso: el problema no es
     // de permisos, es que la cuenta ya no tiene acceso.
+    // Control de acceso por cartera (backend services/billing/billingAccess.service.js):
+    // suspendida → al estado de cuenta (allí se paga y se reactiva); solo
+    // lectura → aviso, sin sacar al usuario.
+    if (status === 402 && errorCode === 'BILLING_SUSPENDED') {
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/estado-de-cuenta')) {
+        window.location.href = '/estado-de-cuenta';
+      }
+      return Promise.reject(error);
+    }
+    if (status === 402 && errorCode === 'BILLING_READ_ONLY') {
+      toast.error(error.response?.data?.message || 'Tu cuenta está en solo lectura.', { id: 'billing-read-only', duration: 8000 });
+      return Promise.reject(error);
+    }
+
     if ((status === 402 || status === 403) && SUBSCRIPTION_BLOCKED_CODES.has(errorCode)) {
       if (!subscriptionBlockHandled) {
         subscriptionBlockHandled = true;

@@ -164,6 +164,12 @@ const SuperAdminSidebar = ({ isOpen, toggleSidebar }) => {
       icon: Link2,
     },
 
+    {
+      name: 'Control de acceso (cartera)',
+      href: '/superadmin/billing-access',
+      icon: CreditCard,
+    },
+
     // ✅ NUEVO: Anuncios
     {
       name: 'Anuncios',

@@ -188,6 +188,8 @@ const LabelPrintingSettingsPage = lazy(() => import('./pages/settings/LabelPrint
 const PosPrintingSettingsPage = lazy(() => import('./pages/settings/PosPrintingSettingsPage'));
 const OnlinePaymentsSettingsPage = lazy(() => import('./pages/settings/OnlinePaymentsSettingsPage'));
 const PayOnlinePage = lazy(() => import('./pages/sales/PayOnlinePage'));
+const AccountStatementPage = lazy(() => import('./pages/billing/AccountStatementPage'));
+const SuperAdminBillingAccess = lazy(() => import('./pages/superadmin/SuperAdminBillingAccess'));
 const ReportsPage = lazy(() => import('./pages/reports/ReportsPage'));
 const ProfilePage = lazy(() => import('./pages/profile/ProfilePage'));
 const NexaApprovalsPage = lazy(() => import('./pages/nexa/NexaApprovalsPage'));
@@ -280,6 +282,7 @@ import RemoteSessionNotifier from './components/common/RemoteSessionNotifier';
 import PwaBootstrap from './pwa/PwaBootstrap';
 import InstallPrompt from './pwa/components/InstallPrompt';
 import ImpersonationBanner from './components/common/ImpersonationBanner';
+import BillingAccessBanner from './components/common/BillingAccessBanner';
 import { ROLES, ROUTES } from './utils/constants';
 import { getPlatformAccess, getPlatformHome } from './utils/platformAccess';
 import { MANAGEMENT_ROLES } from './hooks/useIsManagement';
@@ -393,6 +396,7 @@ function App() {
       <PwaBootstrap />
       <InstallPrompt />
       <ImpersonationBanner />
+      {isTenantUser && <BillingAccessBanner />}
       <Toaster
         position="top-center"
         toastOptions={{
@@ -426,6 +430,9 @@ function App() {
         <Route path="/public/quote/:token" element={<QuotePublicPage />} />
         {/* Pago en línea (Wompi) del saldo de una factura o remisión. */}
         <Route path="/pagar/:token"        element={<Suspense fallback={<Loading fullScreen />}><PayOnlinePage /></Suspense>} />
+        {/* Estado de cuenta del servicio Pitbox: enlace de los avisos (público) y destino de una empresa suspendida (con sesión). */}
+        <Route path="/estado-cuenta/:token" element={<Suspense fallback={<Loading fullScreen />}><AccountStatementPage /></Suspense>} />
+        <Route path="/estado-de-cuenta"     element={<Suspense fallback={<Loading fullScreen />}><AccountStatementPage /></Suspense>} />
         <Route path="/agendar/:slug"       element={<PublicAppointmentPage />} />
         {/* Pantalla de taller para el TV de la sede (sin login). */}
         <Route path="/pantalla-taller/:token" element={<Suspense fallback={<div className="h-screen bg-zinc-950" />}><WorkshopDisplayPage /></Suspense>} />
@@ -469,6 +476,7 @@ function App() {
           <Route path="meta-config"         element={<Suspense fallback={<Loading fullScreen />}><SuperAdminMetaConfig /></Suspense>} />
           <Route path="ensambladora-config" element={<Suspense fallback={<Loading fullScreen />}><SuperAdminEnsambladoraConfig /></Suspense>} />
           <Route path="impulsa-config"      element={<Suspense fallback={<Loading fullScreen />}><SuperAdminImpulsaConfig /></Suspense>} />
+          <Route path="billing-access"      element={<Suspense fallback={<Loading fullScreen />}><SuperAdminBillingAccess /></Suspense>} />
           <Route path="tenant-migration"    element={<Suspense fallback={<Loading fullScreen />}><TenantMigrationStatus /></Suspense>} />
           <Route path="announcements"       element={<Suspense fallback={<Loading fullScreen />}><AnnouncementsManagement /></Suspense>} />
           <Route path="blog"                element={<Suspense fallback={<Loading fullScreen />}><BlogManagement /></Suspense>} />
