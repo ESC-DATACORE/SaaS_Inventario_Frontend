@@ -81,6 +81,9 @@ const crmApi = {
   summarizeWaConversation: (id) => api.post(`/crm/whatsapp/conversations/${id}/ai/summarize`),
   syncWaTemplates: () => api.post('/crm/whatsapp/templates/sync'),
   listWaTemplates: (params = {}) => api.get('/crm/whatsapp/templates', { params }),
+  // Plantilla propia (editor): FormData con `data` (JSON) y `header_image` opcional.
+  createWaTemplate: (formData) => api.post('/crm/whatsapp/templates', formData, { timeout: 120000, headers: { 'Content-Type': 'multipart/form-data' } }),
+  deleteWaTemplate: (name) => api.delete(`/crm/whatsapp/templates/${encodeURIComponent(name)}`),
   listWaEventTemplates: () => api.get('/crm/whatsapp/event-templates'),
   setWaEventTemplate: (event, body) => api.put(`/crm/whatsapp/event-templates/${event}`, body),
   getWaTemplatePack: () => api.get('/crm/whatsapp/template-pack'),

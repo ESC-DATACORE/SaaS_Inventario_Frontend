@@ -111,6 +111,21 @@ describe('plantillas', () => {
     assert.equal(r.ok, false);
   });
 
+  test('plantilla con imagen guardada en Pitbox sí se puede usar (el backend agrega la imagen)', () => {
+    const r = buildTemplatePayload({
+      template: {
+        name: 'x',
+        language: 'es',
+        header_media_url: 'https://res.cloudinary.com/x/promo.jpg',
+        components_schema: [{ type: 'HEADER', format: 'IMAGE' }, { type: 'BODY', text: 'Hola' }],
+      },
+      customerName: 'A',
+      companyName: 'B',
+    });
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.components, []);
+  });
+
   const build = (components_schema) =>
     buildTemplatePayload({ template: { name: 'x', language: 'es', components_schema }, customerName: 'A', companyName: 'B' });
 

@@ -15,6 +15,7 @@ import Modal from '../../components/common/Modal';
 import Pagination from '../../components/common/Pagination';
 import ProductSearchInput from '../../components/common/ProductSearchInput';
 import { physicalCountsAPI } from '../../api/physicalCounts';
+import { stockForWarehouse } from '../../utils/warehouseStock';
 import { usePermissions } from '../../store/tenantPermissionsStore';
 import { getPreferredPageSize } from '../../utils/pageSize';
 import { formatCurrency, formatDateTime } from '../../utils/formatters';
@@ -238,7 +239,7 @@ export default function PhysicalCountLivePage() {
                   {picked && (
                     <p className="text-xs text-gray-500">
                       {pickedLine ? <>Ya contado: <b>{qty(pickedLine.counted_qty)}</b>{pickedLine.counted_by_name ? ` (${pickedLine.counted_by_name})` : ''}. </> : 'Aún no contado. '}
-                      {showSystem && <>Stock en sistema: <b>{qty(picked.current_stock)}</b> {picked.unit_of_measure || ''}</>}
+                      {showSystem && <>Stock en sistema{count.warehouse?.name ? ` (${count.warehouse.name})` : ''}: <b>{qty(stockForWarehouse(picked, count.warehouse?.id))}</b> {picked.unit_of_measure || ''}</>}
                     </p>
                   )}
                 </div>

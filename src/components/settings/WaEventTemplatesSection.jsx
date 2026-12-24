@@ -3,8 +3,11 @@
 // no sirven para un mensaje se muestran deshabilitadas con el motivo.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
+import { Trash2 } from 'lucide-react';
 import crmApi from '../../api/crm';
+import { confirmDialog } from '../../utils/dialogs';
 import WaTemplatePackSection from './WaTemplatePackSection';
+import WaTemplateEditorModal from './WaTemplateEditorModal';
 
 const keyOf = (t) => (t ? `${t.name}|${t.language}` : '');
 
@@ -49,11 +52,14 @@ function EventRow({ ev, saving, onSave }) {
   );
 }
 
-function TemplateCard({ t, usedIn }) {
+function TemplateCard({ t, usedIn, onDelete }) {
   const [statusLabel, statusCls] = STATUS[t.status] || [t.status, 'bg-gray-100 text-gray-600'];
   const parts = t.components_schema || [];
+  const header = parts.find((c) => c.type === 'HEADER');
   const body = parts.find((c) => c.type === 'BODY')?.text;
+  const footer = parts.find((c) => c.type === 'FOOTER')?.text;
   const buttons = parts.find((c) => c.type === 'BUTTONS')?.buttons || [];
+  const headerFormat = String(header?.format || '').toUpperCase();
   return (
     <div className="p-3 border border-gray-200 rounded-lg space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
@@ -61,12 +67,27 @@ function TemplateCard({ t, usedIn }) {
         <span className="text-[11px] text-gray-400">{t.language}</span>
         <span className={`ml-auto text-[10px] px-1.5 py-0.5 rounded ${statusCls}`}>{statusLabel}</span>
         <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700">{CATEGORY[t.category] || t.category || 'Sin categoría'}</span>
+        {!usedIn.length && (
+          <button type="button" onClick={() => onDelete(t)} title="Eliminar plantilla" className="text-gray-300 hover:text-red-600">
+            <Trash2 size={13} />
+          </button>
+        )}
       </div>
-      {body && <p className="whitespace-pre-wrap text-xs rounded-lg bg-[#d9fdd3] px-3 py-2 text-gray-900">{body}</p>}
+      {t.status === 'REJECTED' && t.rejected_reason && (
+        <p className="text-[11px] text-red-700 bg-red-50 rounded px-2 py-1">Motivo de Meta: {t.rejected_reason}</p>
+      )}
+      <div className="rounded-lg bg-[#d9fdd3] overflow-hidden">
+        {headerFormat === 'IMAGE' && (t.header_media_url
+          ? <img src={t.header_media_url} alt="" className="w-full max-h-28 object-cover" />
+          : <p className="px-3 pt-2 text-[11px] text-gray-500">[Imagen en el encabezado]</p>)}
+        {headerFormat === 'TEXT' && header.text && <p className="px-3 pt-2 text-xs font-semibold text-gray-900">{header.text}</p>}
+        {body && <p className="whitespace-pre-wrap text-xs px-3 py-2 text-gray-900">{body}</p>}
+        {footer && <p className="px-3 pb-2 text-[10px] text-gray-500">{footer}</p>}
+      </div>
       {buttons.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {buttons.map((b, i) => (
-            <span key={i} className="text-[11px] px-2 py-0.5 rounded-full border border-gray-200 text-gray-600" title={b.url || ''}>
+            <span key={i} className="text-[11px] px-2 py-0.5 rounded-full border border-gray-200 text-gray-600" title={b.url || b.phone_number || ''}>
               {b.text || b.type}
             </span>
           ))}
@@ -83,6 +104,7 @@ export default function WaEventTemplatesSection({ reloadKey = 0 }) {
   const [events, setEvents] = useState([]);
   const [catalog, setCatalog] = useState([]);
   const [saving, setSaving] = useState(null);
+  const [editorOpen, setEditorOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [ev, all] = await Promise.allSettled([crmApi.listWaEventTemplates(), crmApi.listWaTemplates()]);
@@ -116,6 +138,21 @@ export default function WaEventTemplatesSection({ reloadKey = 0 }) {
     }
   };
 
+  const remove = async (t) => {
+    const ok = await confirmDialog(
+      `Se elimina "${t.name}" en Meta (todos sus idiomas). No se puede deshacer y Meta no deja volver a usar ese nombre por un tiempo.`,
+      { title: 'Eliminar plantilla', confirmText: 'Eliminar', tone: 'danger' },
+    );
+    if (!ok) return;
+    try {
+      await crmApi.deleteWaTemplate(t.name);
+      toast.success('Plantilla eliminada');
+      load();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'No se pudo eliminar la plantilla');
+    }
+  };
+
   if (!events.length) return null;
 
   return (
@@ -140,15 +177,23 @@ export default function WaEventTemplatesSection({ reloadKey = 0 }) {
       </div>
 
       <div className="pt-3 border-t border-gray-100 space-y-2">
-        <p className="text-xs font-medium text-gray-700">Catálogo de plantillas ({catalog.length})</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-xs font-medium text-gray-700">Catálogo de plantillas ({catalog.length})</p>
+          <button type="button" onClick={() => setEditorOpen(true)}
+            className="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg">
+            + Nueva plantilla
+          </button>
+        </div>
         {catalog.length === 0 ? (
           <p className="text-[11px] text-gray-500">Aún no hay plantillas. Usa “Crear plantillas” arriba, o créalas en Meta y pulsa “Sincronizar plantillas”.</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
-            {catalog.map((t) => <TemplateCard key={keyOf(t)} t={t} usedIn={usedIn(t)} />)}
+            {catalog.map((t) => <TemplateCard key={keyOf(t)} t={t} usedIn={usedIn(t)} onDelete={remove} />)}
           </div>
         )}
       </div>
+
+      <WaTemplateEditorModal isOpen={editorOpen} onClose={() => setEditorOpen(false)} onCreated={load} />
     </div>
   );
 }

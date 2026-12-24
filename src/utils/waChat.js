@@ -40,7 +40,9 @@ export function buildTemplatePayload({ template, customerName, companyName }) {
   const schema = template?.components_schema || [];
   const byType = (type) => schema.find((c) => String(c?.type).toUpperCase() === type);
   const header = byType('HEADER');
-  if (header && header.format && String(header.format).toUpperCase() !== 'TEXT') {
+  // Imagen guardada en Pitbox (plantilla creada en el editor): el backend la agrega al enviar.
+  const storedImage = String(header?.format).toUpperCase() === 'IMAGE' && template?.header_media_url;
+  if (header && header.format && String(header.format).toUpperCase() !== 'TEXT' && !storedImage) {
     return { ok: false, reason: 'Esta plantilla tiene imagen o documento en el encabezado' };
   }
   if (/\{\{\d+\}\}/.test(header?.text || '')) {
