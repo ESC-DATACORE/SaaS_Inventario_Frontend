@@ -99,7 +99,9 @@ export default function useWhatsAppPitbox() {
   const notifyWaMeFallback = useCallback(({ phone, waLink, reason, detail }) => {
     phone = phone || waLink.match(/wa\.me\/(\d+)/)?.[1];
     const pitboxFailed = reason === 'window_closed' || reason === 'error';
-    const text = reason === 'window_closed'
+    const text = reason === 'own_number'
+      ? (detail || 'Ese es el número de WhatsApp de la empresa: no puede enviarse mensajes a sí mismo.')
+      : reason === 'window_closed'
       ? 'El cliente no te ha escrito en las últimas 24 h: envíale una plantilla desde el chat o ábrelo en WhatsApp.'
       : pitboxFailed
         ? (detail
@@ -109,7 +111,7 @@ export default function useWhatsAppPitbox() {
     toast((t) => (
       <ChatToast t={t} text={text}
         actions={pitboxFailed && phone ? [chatAction(phone), waMeAction(waLink)] : [waMeAction(waLink)]} />
-    ), { duration: 10000, icon: pitboxFailed ? '⚠️' : '💬' });
+    ), { duration: 10000, icon: pitboxFailed || reason === 'own_number' ? '⚠️' : '💬' });
   }, [chatAction]);
 
   // Resultado de un envío que arma el backend ({ channel, waLink | whatsapp_url,

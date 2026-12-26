@@ -1191,6 +1191,11 @@ export default function WhatsAppInboxPage() {
                                     <span>{clockTime(m.created_at)}</span>
                                     {outbound && <StatusTicks status={m.status} />}
                                   </div>
+                                  {outbound && m.status === 'failed' && (
+                                    <p className="mt-1 text-[11px] text-red-600 whitespace-pre-wrap break-words">
+                                      No se entregó{m.error_detail ? `: ${m.error_detail}` : '.'}
+                                    </p>
+                                  )}
                                 </div>
                               </div>
                             );
