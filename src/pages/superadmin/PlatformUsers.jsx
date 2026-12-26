@@ -19,6 +19,7 @@ const EMPTY_FORM = {
   role: 'super_admin',
   is_owner: false,
   all_tenants_access: true,
+  can_impersonate: true,
   tenant_ids: [],
 };
 
@@ -69,6 +70,7 @@ const PlatformUsers = () => {
       role: user.role,
       is_owner: user.is_owner,
       all_tenants_access: user.all_tenants_access,
+      can_impersonate: user.can_impersonate !== false,
       tenant_ids: user.tenant_ids || [],
     });
     setTenantSearch('');
@@ -203,6 +205,9 @@ const PlatformUsers = () => {
                           {u.tenant_ids.length === 1 ? tenantName[u.tenant_ids[0]] || '1 empresa' : `${u.tenant_ids.length} empresas`}
                         </span>
                       )}
+                      {!u.is_owner && u.can_impersonate === false && (
+                        <div className="text-xs text-gray-500 dark:text-gray-400">Sin "Ingresar como"</div>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <Badge color={u.is_active ? 'green' : 'gray'} size="sm">{u.is_active ? 'Activo' : 'Inactivo'}</Badge>
@@ -271,6 +276,18 @@ const PlatformUsers = () => {
                 <span className="font-medium text-gray-900 dark:text-gray-100">Owner</span>
                 <span className="block text-sm text-gray-600 dark:text-gray-400">
                   Ve todas las empresas y administra a los usuarios de plataforma.
+                </span>
+              </span>
+            </label>
+          )}
+
+          {!isOwnerForm && (
+            <label className="flex items-start gap-3">
+              <input type="checkbox" className="mt-1" checked={form.can_impersonate} onChange={set('can_impersonate')} />
+              <span>
+                <span className="font-medium text-gray-900 dark:text-gray-100">Puede ingresar como otros usuarios</span>
+                <span className="block text-sm text-gray-600 dark:text-gray-400">
+                  Botón "Ingresar como" para dar soporte entrando con el usuario de una empresa (solo en las empresas que ve).
                 </span>
               </span>
             </label>
