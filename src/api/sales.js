@@ -127,4 +127,5 @@ export const recurringInvoicesApi = {
   update: async (id, payload) => (await api.put(`/sales/recurring/${id}`, payload)).data,
   setStatus: async (id, status) => (await api.post(`/sales/recurring/${id}/status`, { status })).data,
   runNow: async (id) => (await api.post(`/sales/recurring/${id}/run`, {}, { timeout: 120000 })).data,
+  waUsage: async () => (await api.get('/sales/recurring/wa-usage')).data,
 };

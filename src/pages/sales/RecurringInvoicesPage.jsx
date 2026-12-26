@@ -26,7 +26,14 @@ const STATUS = {
 const DIAN = { accepted: 'Aceptada', rejected: 'Rechazada', pending: 'Pendiente', sending: 'Enviando', sent: 'Enviada' };
 const inputCls = 'mt-1 w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500';
 const today = () => new Date(Date.now() - 5 * 3600 * 1000).toISOString().slice(0, 10);
-const emptyForm = () => ({ customer_id: '', customer_name: '', name: '', branch_id: '', items: [], frequency_months: 1, billing_day: 1, start_date: today(), end_date: '', max_invoices: '', credit_days: 30, notes: '' });
+const emptyForm = () => ({ customer_id: '', customer_name: '', name: '', branch_id: '', items: [], frequency_months: 1, billing_day: 1, start_date: today(), end_date: '', max_invoices: '', credit_days: 30, notes: '', wa_usage_mode: 'none' });
+// Consumo de WhatsApp de la empresa cliente (solo en la empresa que factura Pitbox).
+const WA_MODES = [
+  ['none', 'No incluir'],
+  ['include', 'Sumarlo a esta factura'],
+  ['only', 'Solo el consumo (sin consumo no se factura)'],
+];
+const WA_MODE_LABEL = { include: 'con consumo de WhatsApp', only: 'solo consumo de WhatsApp' };
 
 export default function RecurringInvoicesPage() {
   const { user } = useAuthStore();
@@ -122,6 +129,7 @@ export default function RecurringInvoicesPage() {
                 <tr key={r.id} onClick={() => openDetail(r.id)} className="border-t border-gray-100 hover:bg-gray-50 cursor-pointer align-top">
                   <td className="px-3 py-2 font-medium text-gray-900">
                     {r.name}
+                    {WA_MODE_LABEL[r.wa_usage_mode] && <div className="text-xs text-green-700 font-normal">+ {WA_MODE_LABEL[r.wa_usage_mode]}</div>}
                     {r.last_error && <div className="flex gap-1 text-xs text-red-600 mt-1"><ExclamationTriangleIcon className="h-4 w-4 flex-shrink-0" /> {r.last_error}</div>}
                   </td>
                   <td className="px-3 py-2 text-gray-700">{r.customer_name}</td>
@@ -156,8 +164,12 @@ function ContractForm({ initial, onClose, onSaved }) {
   const [branches, setBranches] = useState([]);
   const [search, setSearch] = useState('');
   const [saving, setSaving] = useState(false);
+  const [waInfo, setWaInfo] = useState(null);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   useEffect(() => { branchesService.getAll().then((r) => setBranches(r.data || r || [])).catch(() => {}); }, []);
+  useEffect(() => { recurringInvoicesApi.waUsage().then((r) => setWaInfo(r.data)).catch(() => setWaInfo(null)); }, []);
+  const waOnly = form.wa_usage_mode === 'only';
+  const linkedCompany = waInfo?.linked?.find((l) => l.customer_id === form.customer_id)?.company_name;
 
   const addProduct = (p) => {
     const price = Number(p.sale_price || p.base_price || 0);
@@ -218,7 +230,24 @@ function ContractForm({ initial, onClose, onSaved }) {
             </select></label>
         </div>
 
-        <div>
+        {waInfo?.available && (
+          <div className="border border-green-200 bg-green-50/50 rounded-md p-3 space-y-2">
+            <label className="block"><span className="text-sm font-semibold text-gray-700">Consumo de WhatsApp</span>
+              <select value={form.wa_usage_mode || 'none'} onChange={(e) => set('wa_usage_mode', e.target.value)} className={inputCls}>
+                {WA_MODES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select></label>
+            {form.wa_usage_mode !== 'none' && (
+              <p className="text-xs text-gray-600">
+                {linkedCompany
+                  ? <>Cobra los mensajes que Meta le cobró a <b>{linkedCompany}</b> desde la última factura hasta el día anterior a cada período, con las tarifas de Superadmin (Utilidad {formatCurrency(waInfo.rates?.utility)}, Marketing {formatCurrency(waInfo.rates?.marketing)} por mensaje). Lo ya facturado no se cobra dos veces.</>
+                  : <span className="text-amber-700">Este cliente no está ligado a ninguna empresa de Pitbox. Lígalo en Superadmin → Control de acceso por cartera.</span>}
+                {waOnly && ' Útil para clientes con plan semestral o anual: crea este contrato mensual aparte.'}
+              </p>
+            )}
+          </div>
+        )}
+
+        {!waOnly && <div>
           <h3 className="text-sm font-semibold text-gray-700 mb-2">Productos y servicios (precio pactado, sin impuestos)</h3>
           <ProductSearchInput value={search} onChange={setSearch} onSelect={addProduct} show={{ price: true }} placeholder="Agregar producto o servicio…" />
           <div className="mt-2 space-y-2">
@@ -233,7 +262,7 @@ function ContractForm({ initial, onClose, onSaved }) {
             ))}
           </div>
           <p className="text-sm text-gray-600 mt-2">Subtotal por factura: <b>{formatCurrency(subtotal)}</b>. El IVA y las retenciones se calculan al emitir, como en una venta normal.</p>
-        </div>
+        </div>}
 
         <label className="block"><span className="text-sm text-gray-700">Observaciones de la factura</span>
           <textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} rows={2} className={inputCls} placeholder="Se agrega solo el período facturado" /></label>
@@ -273,7 +302,7 @@ function ContractDetail({ contract: c, isStaff, onClose, onEdit, onChanged }) {
         <div className="flex justify-between items-start gap-3">
           <div>
             <h2 className="text-lg font-semibold">{c.name}</h2>
-            <p className="text-sm text-gray-600">{c.customer_name} · {c.frequency_label}, día {c.billing_day} · crédito {c.credit_days} días · subtotal {formatCurrency(c.subtotal)}</p>
+            <p className="text-sm text-gray-600">{c.customer_name} · {c.frequency_label}, día {c.billing_day} · crédito {c.credit_days} días · subtotal {formatCurrency(c.subtotal)}{WA_MODE_LABEL[c.wa_usage_mode] ? ` · ${WA_MODE_LABEL[c.wa_usage_mode]}` : ''}</p>
             <p className="text-sm text-gray-600">Próxima factura: <b>{c.next_run_date || '—'}</b> · emitidas {c.invoices_count}{c.max_invoices ? ` de ${c.max_invoices}` : ''}{c.end_date ? ` · hasta ${c.end_date}` : ''}</p>
           </div>
           <button onClick={onClose} aria-label="Cerrar"><XMarkIcon className="h-5 w-5 text-gray-500" /></button>
@@ -316,6 +345,7 @@ function ContractDetail({ contract: c, isStaff, onClose, onEdit, onChanged }) {
                     {r.status === 'issued' && <span className="text-xs text-green-700">Emitida</span>}
                     {r.status === 'failed' && <span className="text-xs text-red-600">Falló: {r.message}</span>}
                     {r.status === 'processing' && <span className="text-xs text-gray-500">En proceso</span>}
+                    {r.status === 'skipped' && <span className="text-xs text-gray-500">Omitida: {r.message}</span>}
                   </td>
                 </tr>
               ))}

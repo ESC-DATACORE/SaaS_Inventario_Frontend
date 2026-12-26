@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import useTenantStore from '../../store/tenantStore';
 import MetaLeadAdsSection from './MetaLeadAdsSection';
 import WaEventTemplatesSection from './WaEventTemplatesSection';
+import WaUsageAndAutoSend from './WaUsageAndAutoSend';
 import { invalidateWhatsAppPitboxStatus } from '../../hooks/useWhatsAppPitbox';
 import { confirmDialog } from '../../utils/dialogs';
 import { parseEmbeddedSignupMessage } from '../../utils/waEmbeddedSignup';
@@ -479,6 +480,7 @@ export default function WhatsAppSettingsTab() {
             >
               Sincronizar plantillas
             </button>
+            <WaUsageAndAutoSend />
             <WaEventTemplatesSection reloadKey={templatesSyncedAt} />
             <a href="/crm/whatsapp" className="block text-xs text-emerald-700 hover:underline">
               Ir al inbox WhatsApp →

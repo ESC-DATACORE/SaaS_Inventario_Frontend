@@ -11,6 +11,7 @@ import { Save, RefreshCw, Copy, Search, Loader2, ShieldCheck, Pencil, X } from '
 import Loading from '@components/common/Loading';
 import billingAccessAPI from '../../api/billingAccess';
 import { confirmDialog } from '../../utils/dialogs';
+import WaUsageBillingCard from './WaUsageBillingCard';
 import { localeDateTime } from '../../utils/formatters';
 
 const inputCls = 'w-full border border-gray-200 dark:border-white/10 rounded-lg px-3 py-2 text-sm bg-white dark:bg-graphite-2 text-gray-900 dark:text-white';
@@ -293,6 +294,8 @@ export default function SuperAdminBillingAccess() {
           })}
         </ul>
       </div>
+
+      <WaUsageBillingCard billingTenantId={data.config.billing_tenant_id} />
     </div>
   );
 }

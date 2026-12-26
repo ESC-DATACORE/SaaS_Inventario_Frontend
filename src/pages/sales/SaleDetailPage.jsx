@@ -919,6 +919,15 @@ export default function SaleDetailPage() {
           </div>
         )}
 
+        {/* Envío automático por WhatsApp al emitir (Configuración → WhatsApp). */}
+        {sale.wa_auto_sent_at && (
+          <div className={`no-print rounded-lg px-4 py-2 text-sm ${sale.wa_auto_error ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'}`}>
+            {sale.wa_auto_error
+              ? <>No salió el WhatsApp automático: {sale.wa_auto_error}. Puedes enviarlo con el botón de WhatsApp.</>
+              : <>Enviado automáticamente por WhatsApp el {formatDateTime(sale.wa_auto_sent_at)}.</>}
+          </div>
+        )}
+
         {/* ── Panel DIAN (facturas y notas crédito/débito): estado, CUFE, fechas, motivo de rechazo y acciones ──
             Antes solo salía en facturas: una nota rechazada no tenía botón Reenviar en ningún lado. */}
         {['factura', 'nota_credito', 'nota_debito'].includes(sale.document_type) && (

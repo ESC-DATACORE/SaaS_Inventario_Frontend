@@ -16,6 +16,11 @@ export const billingAccessAPI = {
   searchCustomers: (params) => api.get('/superadmin/billing-access/customers', { params }),
   saveTenant: (tenantId, payload) => api.put(`/superadmin/billing-access/tenants/${tenantId}`, payload),
   evaluateTenant: (tenantId, notify = false) => api.post(`/superadmin/billing-access/tenants/${tenantId}/evaluate`, { notify }),
+  // Consumo de WhatsApp (tarifas, productos y margen contra Meta)
+  waUsage: () => api.get('/superadmin/billing-access/wa-usage'),
+  saveWaUsage: (payload) => api.put('/superadmin/billing-access/wa-usage', payload),
+  waUsageProducts: (q) => api.get('/superadmin/billing-access/wa-usage/products', { params: { q } }),
+  waUsageMargin: (month) => api.get('/superadmin/billing-access/wa-usage/margin', { params: { month }, timeout: 60000 }),
 };
 
 export default billingAccessAPI;
