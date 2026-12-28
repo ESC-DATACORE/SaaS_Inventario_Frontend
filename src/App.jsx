@@ -98,6 +98,7 @@ const AccountMappingsPage = lazy(() => import('./pages/accounting/AccountMapping
 const AccountMigrationsPage = lazy(() => import('./pages/accounting/AccountMigrationsPage'));
 const IcaPage = lazy(() => import('./pages/accounting/IcaPage'));
 const Simple2593Page = lazy(() => import('./pages/accounting/Simple2593Page'));
+const TaxCalendarPage = lazy(() => import('./pages/accounting/TaxCalendarPage'));
 const DeferredRevenuesPage = lazy(() => import('./pages/accounting/DeferredRevenuesPage'));
 const IvaProrrateoPage = lazy(() => import('./pages/accounting/IvaProrrateoPage'));
 const FinancialReportsPage = lazy(() => import('./pages/accounting/FinancialReportsPage'));
@@ -190,6 +191,7 @@ const OnlinePaymentsSettingsPage = lazy(() => import('./pages/settings/OnlinePay
 const PayOnlinePage = lazy(() => import('./pages/sales/PayOnlinePage'));
 const AccountStatementPage = lazy(() => import('./pages/billing/AccountStatementPage'));
 const SuperAdminBillingAccess = lazy(() => import('./pages/superadmin/SuperAdminBillingAccess'));
+const SuperAdminTaxCalendar = lazy(() => import('./pages/superadmin/SuperAdminTaxCalendar'));
 const ReportsPage = lazy(() => import('./pages/reports/ReportsPage'));
 const ProfilePage = lazy(() => import('./pages/profile/ProfilePage'));
 const NexaApprovalsPage = lazy(() => import('./pages/nexa/NexaApprovalsPage'));
@@ -477,6 +479,7 @@ function App() {
           <Route path="ensambladora-config" element={<Suspense fallback={<Loading fullScreen />}><SuperAdminEnsambladoraConfig /></Suspense>} />
           <Route path="impulsa-config"      element={<Suspense fallback={<Loading fullScreen />}><SuperAdminImpulsaConfig /></Suspense>} />
           <Route path="billing-access"      element={<Suspense fallback={<Loading fullScreen />}><SuperAdminBillingAccess /></Suspense>} />
+          <Route path="tax-calendar"        element={<Suspense fallback={<Loading fullScreen />}><SuperAdminTaxCalendar /></Suspense>} />
           <Route path="tenant-migration"    element={<Suspense fallback={<Loading fullScreen />}><TenantMigrationStatus /></Suspense>} />
           <Route path="announcements"       element={<Suspense fallback={<Loading fullScreen />}><AnnouncementsManagement /></Suspense>} />
           <Route path="blog"                element={<Suspense fallback={<Loading fullScreen />}><BlogManagement /></Suspense>} />
@@ -611,6 +614,7 @@ function App() {
         <Route path="accounting/bank-accounts/:id/reconciliation"  element={<TenantRoute module="accounting" roles={['admin', 'manager', 'accountant', 'accounting_assistant']}><Suspense fallback={<Loading fullScreen />}><BankReconciliationPage /></Suspense></TenantRoute>} />
         <Route path="accounting/ica"                element={<TenantRoute module="accounting" roles={['admin', 'manager', 'accountant', 'accounting_assistant']}><Suspense fallback={<Loading fullScreen />}><IcaPage /></Suspense></TenantRoute>} />
         <Route path="accounting/deferred-revenues"  element={<TenantRoute module="accounting" roles={['admin', 'manager', 'accountant', 'accounting_assistant']}><Suspense fallback={<Loading fullScreen />}><DeferredRevenuesPage /></Suspense></TenantRoute>} />
+        <Route path="accounting/tax-calendar"       element={<TenantRoute module="accounting" roles={['admin', 'manager', 'accountant']}><Suspense fallback={<Loading fullScreen />}><TaxCalendarPage /></Suspense></TenantRoute>} />
         <Route path="accounting/simple-2593"        element={<TenantRoute module="accounting" roles={['admin', 'manager', 'accountant', 'accounting_assistant']}><Suspense fallback={<Loading fullScreen />}><Simple2593Page /></Suspense></TenantRoute>} />
         <Route path="accounting/iva-prorrateo"      element={<TenantRoute module="accounting" roles={['admin', 'manager', 'accountant', 'accounting_assistant']}><Suspense fallback={<Loading fullScreen />}><IvaProrrateoPage /></Suspense></TenantRoute>} />
         <Route path="accounting/account-migrations" element={<TenantRoute module="accounting" roles={['admin', 'accountant', 'accounting_assistant']}><Suspense fallback={<Loading fullScreen />}><AccountMigrationsPage /></Suspense></TenantRoute>} />

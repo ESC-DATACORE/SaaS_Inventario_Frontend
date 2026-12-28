@@ -23,6 +23,7 @@ import {
   Database,
   Facebook,
   Crown,
+  CalendarDays,
 } from 'lucide-react';
 import useAuthStore from '@store/authStore';
 import { authAPI } from '@api/auth';
@@ -168,6 +169,12 @@ const SuperAdminSidebar = ({ isOpen, toggleSidebar }) => {
       name: 'Control de acceso (cartera)',
       href: '/superadmin/billing-access',
       icon: CreditCard,
+    },
+
+    {
+      name: 'Calendario tributario',
+      href: '/superadmin/tax-calendar',
+      icon: CalendarDays,
     },
 
     // ✅ NUEVO: Anuncios
