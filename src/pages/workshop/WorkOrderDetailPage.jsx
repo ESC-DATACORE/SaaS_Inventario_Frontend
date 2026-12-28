@@ -509,7 +509,7 @@ export default function WorkOrderDetailPage() {
     } else if (!newItem.product_id) {
       return toast.error('Debes seleccionar un producto antes de agregar.');
     } else if (newItem.custom_description && !newItem.work_text?.trim()) {
-      return toast.error('Describe el trabajo realizado.');
+      return toast.error('Escribe la descripción de la línea.');
     }
     if (!newItem.unit_price)  return toast.error('El precio unitario es requerido. Verifica que el producto tenga un precio configurado.');
     setAddingItem(true);
@@ -1640,10 +1640,10 @@ export default function WorkOrderDetailPage() {
                     )}
                     {newItem.product_id && newItem.custom_description && (
                       <div className="mt-2">
-                        <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">Trabajo realizado *</label>
+                        <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">{newItem.item_type === 'repuesto' ? 'Descripción *' : 'Trabajo realizado *'}</label>
                         <textarea rows={2} value={newItem.work_text || ''}
                           onChange={e => setNewItem(p => ({ ...p, work_text: e.target.value }))}
-                          placeholder="Ej. Cambio de kit de arrastre y ajuste de frenos"
+                          placeholder={newItem.item_type === 'repuesto' ? 'Ej. Llanta trasera 110/90-17 Michelin, lote 2026' : 'Ej. Cambio de kit de arrastre y ajuste de frenos'}
                           className="w-full px-3 py-2 text-sm border border-gray-300 dark:border-white/10 rounded-lg dark:bg-graphite-2 focus:ring-2 focus:ring-blue-500" />
                         <p className="text-[11px] text-gray-400 mt-0.5">Este texto reemplaza el nombre del producto en la OT, el PDF y la factura.</p>
                       </div>

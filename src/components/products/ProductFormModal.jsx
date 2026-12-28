@@ -1313,7 +1313,8 @@ const ProductFormModal = ({ isOpen, onClose, product = null, newKind = null }) =
                   </label>
                 )}
 
-                {formData.product_type === 'service' && (
+                {/* Descripción libre: servicios y productos de inventario. */}
+                {(
                   <label className="mt-3 flex items-start gap-3 p-3 rounded-lg border border-gray-200 dark:border-white/10 cursor-pointer hover:border-gray-300">
                     <input
                       type="checkbox"
@@ -1324,7 +1325,7 @@ const ProductFormModal = ({ isOpen, onClose, product = null, newKind = null }) =
                     <div>
                       <p className="text-sm font-medium text-gray-800 dark:text-gray-200">Descripción libre en la OT</p>
                       <p className="text-xs text-gray-500 dark:text-gray-500">
-                        Al agregarlo a una Orden de Trabajo se escribe el trabajo realizado, y ese texto reemplaza el nombre en la OT, el PDF y la factura. Conserva la cuenta contable y la comisión de este producto.
+                        {formData.product_type === 'service' ? 'Al agregarlo a una Orden de Trabajo se escribe el trabajo realizado' : 'Al agregarlo a una Orden de Trabajo se escribe una descripción'}, y ese texto reemplaza el nombre en la OT, el PDF y la factura. Conserva la cuenta contable{formData.product_type === 'service' ? ' y la comisión' : ', el inventario y el costo'} de este producto.
                       </p>
                     </div>
                   </label>
