@@ -118,6 +118,42 @@ export default function SaleDetailPage() {
       setSellerSaving(false);
     }
   };
+  // Técnico (comisión de técnicos en venta directa): mismo manejo que el vendedor.
+  const [techEdit, setTechEdit] = useState(null); // null = sin editar; string = id elegido
+  const [techOptions, setTechOptions] = useState([]);
+  const [techSaving, setTechSaving] = useState(false);
+  const startTechEdit = async (current) => {
+    try {
+      if (!techOptions.length) {
+        const res = await salesApi.getSellers();
+        const users = Array.isArray(res?.data?.data) ? res.data.data : [];
+        // Técnicos primero; el actual siempre aparece aunque ya no tenga ese rol.
+        setTechOptions(users.filter((u) => u.role === 'technician' || u.id === current));
+      }
+      setTechEdit(current || '');
+    } catch {
+      toast.error('No se pudieron cargar los técnicos');
+    }
+  };
+  const saveTechnician = async () => {
+    setTechSaving(true);
+    try {
+      const res = await salesApi.setTechnician(id, techEdit || null);
+      const moved = res?.data?.data?.items_moved || 0;
+      const orders = res?.data?.data?.work_orders || [];
+      const extras = [
+        orders.length ? `en la orden ${orders.join(', ')}` : null,
+        moved ? `en ${moved} ítem${moved === 1 ? '' : 's'}` : null,
+      ].filter(Boolean);
+      toast.success(extras.length ? `Técnico actualizado (también ${extras.join(' y ')})` : 'Técnico actualizado');
+      setTechEdit(null);
+      fetchSaleById(id);
+    } catch (e) {
+      toast.error(e?.response?.data?.message || 'No se pudo cambiar el técnico');
+    } finally {
+      setTechSaving(false);
+    }
+  };
   const [showNoteModal, setShowNoteModal] = useState(null); // null | 'credit' | 'debit'
   const [showConvertModal, setShowConvertModal] = useState(false);
   const [stockErrors, setStockErrors] = useState([]);
@@ -1054,6 +1090,49 @@ export default function SaleDetailPage() {
                       </div>
                     )}
                   </div>
+                  {(features?.technician_field_enabled === true || sale.technician_id) && !isQuote && (
+                    <div>
+                      <p className="text-sm text-gray-600">Técnico</p>
+                      {techEdit === null ? (
+                        <p className="font-medium flex items-center gap-2">
+                          <span>
+                            {sale.technician
+                              ? `${sale.technician.first_name || ''} ${sale.technician.last_name || ''}`.trim()
+                              : (sale.technician_name || 'Sin técnico')}
+                          </span>
+                          {isManagement && sale.status !== 'draft' && (
+                            <button
+                              type="button"
+                              onClick={() => startTechEdit(sale.technician_id)}
+                              className="text-xs text-blue-600 hover:underline"
+                            >
+                              Cambiar
+                            </button>
+                          )}
+                        </p>
+                      ) : (
+                        <div className="flex items-center gap-2 mt-1">
+                          <select
+                            value={techEdit}
+                            onChange={(e) => setTechEdit(e.target.value)}
+                            className="border border-gray-300 rounded-lg px-2 py-1 text-sm"
+                          >
+                            <option value="">Sin técnico</option>
+                            {techOptions.map((u) => (
+                              <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>
+                            ))}
+                          </select>
+                          <button type="button" disabled={techSaving} onClick={saveTechnician}
+                            className="text-xs px-2 py-1 rounded bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50">
+                            Guardar
+                          </button>
+                          <button type="button" onClick={() => setTechEdit(null)} className="text-xs text-gray-600 hover:underline">
+                            Cancelar
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
                 {sale.notes && (
                   <div className="mt-4 pt-4 border-t">

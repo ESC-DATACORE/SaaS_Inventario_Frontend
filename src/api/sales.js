@@ -42,6 +42,8 @@ const salesApi = {
   // Vendedor (comisión por facturación)
   getSellers: () => api.get('/sales/sellers'),
   setSeller: (id, sellerId) => api.patch(`/sales/${id}/seller`, { seller_id: sellerId || null }),
+  // Técnico de la venta directa (comisión de técnicos)
+  setTechnician: (id, technicianId) => api.patch(`/sales/${id}/technician`, { technician_id: technicianId || null }),
 
   // Informe detallado de ventas y comisión de vendedores
   getDetailedReport: (params = {}, config = {}) => api.get('/sales/reports/detailed', { params, ...config }),
