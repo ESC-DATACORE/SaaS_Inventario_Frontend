@@ -233,11 +233,34 @@ export default function WorkOrderDetailPage() {
   // en vez de reemplazado.
   const savingEditItemRef = useRef(false);
 
+  // Cambiar la referencia del ítem en edición: buscador propio del panel.
+  // newProduct = producto elegido (se manda como product_id al guardar).
+  const [refTerm, setRefTerm] = useState('');
+  const [refResults, setRefResults] = useState([]);
+  const [newProduct, setNewProduct] = useState(null);
+  useEffect(() => {
+    if (!editingItemId || refTerm.trim().length < 2) { setRefResults([]); return undefined; }
+    const timer = setTimeout(async () => {
+      try {
+        const results = await searchProducts(refTerm.trim(), id ? { exclude_work_order_id: id } : {});
+        setRefResults(Array.isArray(results) ? results.slice(0, 8) : []);
+      } catch { setRefResults([]); }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [refTerm, editingItemId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const startEditItem = (item) => {
     setEditingItemId(item.id);
     setEditItemVals({ product_name: item.product_name || '', quantity: item.quantity, unit_price: item.unit_price });
+    setRefTerm(''); setRefResults([]); setNewProduct(null);
   };
-  const cancelEditItem = () => setEditingItemId(null);
+  const cancelEditItem = () => { setEditingItemId(null); setNewProduct(null); setRefTerm(''); };
+  const pickNewProduct = (product) => {
+    setNewProduct(product);
+    setRefTerm(''); setRefResults([]);
+    // Precio del producto nuevo como punto de partida (se puede ajustar).
+    setEditItemVals(v => ({ ...v, unit_price: Number(product.base_price) || 0, product_name: product.name }));
+  };
   const saveEditItem = async (item) => {
     if (savingEditItemRef.current) return;
     savingEditItemRef.current = true;
@@ -245,8 +268,13 @@ export default function WorkOrderDetailPage() {
     try {
       const payload = { quantity: editItemVals.quantity, unit_price: editItemVals.unit_price };
       if (item.item_type === 'free_line' || item.product?.custom_description) payload.product_name = editItemVals.product_name;
+      if (newProduct && newProduct.id !== item.product_id) {
+        payload.product_id = newProduct.id;
+        payload.product_name = newProduct.custom_description ? editItemVals.product_name : undefined;
+      }
       await updateItem(id, item.id, payload);
       setEditingItemId(null);
+      setNewProduct(null);
     } catch { /* el store ya muestra el toast de error */ }
     finally {
       savingEditItemRef.current = false;
@@ -1004,7 +1032,44 @@ export default function WorkOrderDetailPage() {
             {item.item_type === 'repuesto' && item.inventory_movement_id && 'Si cambias la cantidad, el inventario se ajusta por la diferencia.'}
           </p>
         )}
-        {(item.item_type === 'free_line' || item.product?.custom_description) && (
+        {item.item_type !== 'free_line' && (
+          <div className="w-full">
+            {newProduct ? (
+              <div className="flex items-center gap-2 text-xs bg-blue-50 border border-blue-200 rounded-lg px-2 py-1.5">
+                <span className="text-gray-600">Nueva referencia:</span>
+                <span className="font-semibold text-gray-900">{newProduct.name}</span>
+                {newProduct.sku && <span className="text-gray-500">({newProduct.sku})</span>}
+                <button type="button" onClick={() => { setNewProduct(null); setEditItemVals(v => ({ ...v, unit_price: item.unit_price, product_name: item.product_name || '' })); }}
+                  className="ml-auto text-gray-500 hover:text-red-600">Deshacer</button>
+              </div>
+            ) : (
+              <div className="relative">
+                <input type="text" value={refTerm} onChange={e => setRefTerm(e.target.value)}
+                  placeholder="Cambiar referencia: buscar por nombre o código…"
+                  className={`${inputCls} w-full !py-1.5`} />
+                {refResults.length > 0 && (
+                  <div className="absolute z-20 mt-1 w-full bg-white dark:bg-graphite border border-gray-200 dark:border-white/10 rounded-lg shadow-lg max-h-64 overflow-auto">
+                    {refResults.filter(p => p.id !== item.product_id).map(p => (
+                      <button type="button" key={p.id} onClick={() => pickNewProduct(p)}
+                        className="w-full text-left px-3 py-2 hover:bg-blue-50 dark:hover:bg-white/5 border-b border-gray-100 dark:border-white/5 last:border-0">
+                        <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{p.name}</p>
+                        <p className="text-xs text-gray-500">
+                          {p.sku || 'Sin código'}
+                          {p.product_type !== 'service' && p.track_inventory !== false && ` · Stock: ${Number(p.current_stock || 0)}`}
+                          {!hidePrices && ` · ${COP(p.base_price)}`}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+            {newProduct && item.item_type === 'repuesto' && item.inventory_movement_id && (
+              <p className="text-xs text-amber-700 mt-1">Al guardar, la referencia anterior vuelve al inventario y sale la nueva.</p>
+            )}
+          </div>
+        )}
+        {(item.item_type === 'free_line' || (newProduct ? newProduct.custom_description : item.product?.custom_description)) && (
           <input type="text" value={editItemVals.product_name}
             onChange={e => setEditItemVals(v => ({ ...v, product_name: e.target.value }))}
             placeholder="Descripción" className={`${inputCls} flex-1 min-w-[140px] !py-1.5`} />

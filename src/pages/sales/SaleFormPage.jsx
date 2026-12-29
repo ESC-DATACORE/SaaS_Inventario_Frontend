@@ -233,6 +233,9 @@ function SaleFormPage() {
 
   const [items, setItems] = useState([]);
   const [showProductSearch, setShowProductSearch] = useState(false);
+  // Índice de la línea a la que se le está cambiando la referencia (el modal
+  // de búsqueda reemplaza el producto de esa línea en vez de agregar uno).
+  const [replaceIndex, setReplaceIndex] = useState(null);
   const [viewingImage, setViewingImage] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -243,7 +246,7 @@ function SaleFormPage() {
     open: showProductSearch,
     resetKey: searchResults,
     onPick: (i) => searchResults[i] && handleAddItem(searchResults[i]),
-    onClose: () => { setShowProductSearch(false); setSearchTerm(''); setSearchResults([]); },
+    onClose: () => { setShowProductSearch(false); setSearchTerm(''); setSearchResults([]); setReplaceIndex(null); },
   });
   const [showScanner, setShowScanner] = useState(false);
   const [showComboPicker, setShowComboPicker] = useState(false);
@@ -690,6 +693,32 @@ function SaleFormPage() {
       return;
     }
 
+    // Cambiar la referencia de una línea: toma el producto nuevo (nombre,
+    // código, precio e impuestos) y conserva cantidad, descuento y técnico.
+    if (replaceIndex !== null && items[replaceIndex]) {
+      const current = items[replaceIndex];
+      const replaced = {
+        ...current,
+        item_type: product.product_type === 'service' ? 'service' : 'product',
+        product_id: product.id,
+        product_name: product.name,
+        product_sku: product.sku,
+        unit_price: toInteger(product.base_price, 0),
+        tax_percentage: ivaRateOf(product),
+        inc_rate: incRateOf(product),
+        price_includes_tax: product.price_includes_tax || false,
+        has_tax: product.has_tax !== false && product.tax_config?.iva_status !== 'excluido',
+        vehicle_details: undefined,
+      };
+      setItems(items.map((it, i) => (i === replaceIndex ? calculateItemTotals(replaced) : it)));
+      toast.success(`Referencia cambiada: ${current.product_name} → ${product.name}`);
+      setReplaceIndex(null);
+      setStockAlternatives([]);
+      setShowProductSearch(false);
+      setSearchTerm('');
+      return;
+    }
+
     const existingIndex = items.findIndex(item => item.product_id === product.id && !item.combo_group_id);
 
     if (existingIndex >= 0) {
@@ -1039,6 +1068,16 @@ function SaleFormPage() {
           )}
           {item.item_type !== 'free_line' && item.product_sku && (
             <span className="text-gray-500">SKU: {item.product_sku}</span>
+          )}
+          {item.item_type !== 'free_line' && (
+            <button
+              type="button"
+              onClick={() => { setReplaceIndex(index); setShowProductSearch(true); }}
+              className="text-blue-600 hover:text-blue-800 hover:underline"
+              title="Reemplazar el producto de esta línea por otra referencia"
+            >
+              Cambiar referencia
+            </button>
           )}
           {item.price_includes_tax && (
             <span className="inline-flex items-center gap-1 text-blue-600 font-medium"><LightBulbIcon className="w-3 h-3" /> Precio incluye IVA</span>
@@ -2040,8 +2079,9 @@ function SaleFormPage() {
             setShowProductSearch(false);
             setSearchTerm('');
             setSearchResults([]);
+            setReplaceIndex(null);
           }}
-          title="Buscar Producto"
+          title={replaceIndex !== null && items[replaceIndex] ? `Cambiar referencia: ${items[replaceIndex].product_name}` : 'Buscar Producto'}
         >
           <div className="space-y-4">
             {/* Input de búsqueda */}

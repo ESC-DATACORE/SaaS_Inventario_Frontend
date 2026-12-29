@@ -259,10 +259,14 @@ const InvoiceImportModal = ({ isOpen, onClose, onSuccess, dianDocumentId = null 
         setShippingCost(Number(xmlTotals.global_charge) > 0 ? String(xmlTotals.global_charge) : '');
         // Pre-cargar el selector de cada ítem con su sugerencia editable.
         // 'code_exact' no entra acá: se aplica solo, sin pasar por el usuario.
+        // 'name_fuzzy' tampoco: es solo "un producto cuyo nombre contiene el
+        // de la factura" y, preseleccionado, se aceptaba sin mirar y quedaba
+        // guardado como mapeo del código (Zona Motriz, dic-2026: 9 repuestos
+        // SYM ligados a otra referencia). Se muestra como sugerencia y el
+        // usuario decide: usarla, buscar otro o crear el producto.
         const initialLinks = {};
         (res.data.data.items || []).forEach((item, idx) => {
-          const matchType = item.suggestion?.match_type;
-          if (matchType === 'sku_internal' || matchType === 'name_fuzzy') {
+          if (item.suggestion?.match_type === 'sku_internal') {
             initialLinks[idx] = item.suggestion.product_id;
           }
         });
@@ -595,8 +599,20 @@ const InvoiceImportModal = ({ isOpen, onClose, onSuccess, dianDocumentId = null 
                                     </span>
                                   ) : (
                                     <div className="max-w-[280px]">
+                                      {item.suggestion?.match_type === 'name_fuzzy' && manualLinks[idx] === undefined && (
+                                        <div className="mb-1 text-[11px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40 rounded px-2 py-1">
+                                          <span>Nombre parecido: <b>{item.suggestion.product_name}</b>{item.suggestion.sku ? ` (código ${item.suggestion.sku})` : ''}. </span>
+                                          {item.sku && item.suggestion.sku && item.sku !== item.suggestion.sku && (
+                                            <span>El código no coincide con el de la factura. </span>
+                                          )}
+                                          <button type="button" className="underline font-medium"
+                                            onClick={() => setManualLinks(prev => ({ ...prev, [idx]: item.suggestion.product_id }))}>
+                                            Es este, usarlo
+                                          </button>
+                                        </div>
+                                      )}
                                       {item.suggestion?.match_type === 'name_fuzzy' && manualLinks[idx] === item.suggestion.product_id && (
-                                        <p className="text-[10px] text-blue-500 dark:text-blue-400 mb-0.5">Sugerido por nombre — confirmar</p>
+                                        <p className="text-[10px] text-blue-500 dark:text-blue-400 mb-0.5">Elegido por nombre parecido</p>
                                       )}
                                       {item.suggestion?.match_type === 'sku_internal' && manualLinks[idx] === item.suggestion.product_id && (
                                         <p className="text-[10px] text-blue-500 dark:text-blue-400 mb-0.5">Coincide con tu SKU interno — confirmar</p>
