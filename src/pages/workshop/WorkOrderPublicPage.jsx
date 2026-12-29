@@ -689,6 +689,14 @@ export default function WorkOrderPublicPage() {
               <StatusBadge status={order.status} />
             </div>
             <h2 className="text-2xl font-black text-gray-900 dark:text-gray-100">{order.order_number}</h2>
+            {order.order_type?.name && (
+              <span
+                className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-semibold text-white"
+                style={{ backgroundColor: order.order_type.color || '#6b7280' }}
+              >
+                {order.order_type.name}
+              </span>
+            )}
             <p style={{ color: statusCfg?.color }} className="text-sm font-medium mt-1">
               {statusCfg?.desc}
             </p>
