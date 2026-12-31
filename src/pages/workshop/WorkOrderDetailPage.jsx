@@ -216,14 +216,14 @@ export default function WorkOrderDetailPage() {
   const [showComboPicker, setShowComboPicker] = useState(false);
   const [addingCombo, setAddingCombo] = useState(false);
   const [newItem, setNewItem] = useState({
-    product_id: '', product_name: '', item_type: 'repuesto', quantity: 1, unit_price: '', discount_percentage: '', technician_id: '', requires_approval: false,
+    product_id: '', product_name: '', item_type: 'repuesto', quantity: 1, unit_price: '', discount_type: 'percentage', discount_value: '', technician_id: '', requires_approval: false,
   });
   const [addingItem, setAddingItem] = useState(false);
   const [stockAlternatives, setStockAlternatives] = useState([]);
 
   // Edición de ítem pendiente (aún sin aprobar/rechazar por el cliente)
   const [editingItemId, setEditingItemId] = useState(null);
-  const [editItemVals, setEditItemVals]   = useState({ product_name: '', quantity: '', unit_price: '', discount_percentage: '' });
+  const [editItemVals, setEditItemVals]   = useState({ product_name: '', quantity: '', unit_price: '', discount_type: 'percentage', discount_value: '' });
   const [savingEditItem, setSavingEditItem] = useState(false);
   // Ref además del state: el guard tiene que ser SÍNCRONO. `savingEditItem`
   // (state) no bloquea un doble-click/doble-tap disparado antes de que React
@@ -251,7 +251,9 @@ export default function WorkOrderDetailPage() {
 
   const startEditItem = (item) => {
     setEditingItemId(item.id);
-    setEditItemVals({ product_name: item.product_name || '', quantity: item.quantity, unit_price: item.unit_price, discount_percentage: Number(item.discount_percentage) || '' });
+    setEditItemVals({ product_name: item.product_name || '', quantity: item.quantity, unit_price: item.unit_price,
+      discount_type: item.discount_type === 'fixed' ? 'fixed' : 'percentage',
+      discount_value: (item.discount_type === 'fixed' ? Number(item.discount_amount) : Number(item.discount_percentage)) || '' });
     setRefTerm(''); setRefResults([]); setNewProduct(null);
   };
   const cancelEditItem = () => { setEditingItemId(null); setNewProduct(null); setRefTerm(''); };
@@ -266,7 +268,7 @@ export default function WorkOrderDetailPage() {
     savingEditItemRef.current = true;
     setSavingEditItem(true);
     try {
-      const payload = { quantity: editItemVals.quantity, unit_price: editItemVals.unit_price, discount_percentage: Number(editItemVals.discount_percentage) || 0 };
+      const payload = { quantity: editItemVals.quantity, unit_price: editItemVals.unit_price, discount_type: editItemVals.discount_type, discount_value: Number(editItemVals.discount_value) || 0 };
       if (item.item_type === 'free_line' || item.product?.custom_description) payload.product_name = editItemVals.product_name;
       if (newProduct && newProduct.id !== item.product_id) {
         payload.product_id = newProduct.id;
@@ -524,7 +526,7 @@ export default function WorkOrderDetailPage() {
   };
 
   const resetAddForm = () => {
-    setNewItem({ product_id: '', product_name: '', item_type: 'repuesto', quantity: 1, unit_price: '', discount_percentage: '', technician_id: '', requires_approval: false });
+    setNewItem({ product_id: '', product_name: '', item_type: 'repuesto', quantity: 1, unit_price: '', discount_type: 'percentage', discount_value: '', technician_id: '', requires_approval: false });
     setSearchTerm('');
     setSearchResults([]);
     setShowAddItem(false);
@@ -540,8 +542,12 @@ export default function WorkOrderDetailPage() {
       return toast.error('Escribe la descripción de la línea.');
     }
     if (!newItem.unit_price)  return toast.error('El precio unitario es requerido. Verifica que el producto tenga un precio configurado.');
-    const newDiscount = Number(newItem.discount_percentage) || 0;
-    if (newDiscount < 0 || newDiscount > 100) return toast.error('El descuento de la línea debe estar entre 0 y 100 %.');
+    const newDiscount = Number(newItem.discount_value) || 0;
+    if (newDiscount < 0) return toast.error('El descuento de la línea no puede ser negativo.');
+    if (newItem.discount_type === 'percentage' && newDiscount > 100) return toast.error('El descuento de la línea debe estar entre 0 y 100 %.');
+    if (newItem.discount_type === 'fixed' && newDiscount > Number(newItem.quantity || 0) * Number(newItem.unit_price || 0)) {
+      return toast.error('El descuento no puede ser mayor que el valor de la línea.');
+    }
     setAddingItem(true);
     try {
       await addItem(id, {
@@ -550,7 +556,7 @@ export default function WorkOrderDetailPage() {
         item_type:     newItem.item_type,
         quantity:      newItem.quantity,
         unit_price:    newItem.unit_price,
-        discount_percentage: newDiscount || undefined,
+        ...(newDiscount ? { discount_type: newItem.discount_type, discount_value: newDiscount } : {}),
         technician_id: newItem.technician_id || undefined,
         requires_approval: newItem.requires_approval || undefined,
       });
@@ -997,8 +1003,8 @@ export default function WorkOrderDetailPage() {
         {!isEditingThis && (
           <p className="text-xs text-gray-400 mt-0.5">
             {hidePrices ? `Cantidad: ${formatQuantity(item.quantity)}` : <>{formatQuantity(item.quantity)} × {COP(item.unit_price)}</>}
-            {!hidePrices && parseFloat(item.discount_percentage) > 0 && (
-              <span className="text-orange-600"> · Desc. {formatQuantity(item.discount_percentage)} % (-{COP(item.discount_amount)})</span>
+            {!hidePrices && parseFloat(item.discount_amount) > 0 && (
+              <span className="text-orange-600"> · Desc. {item.discount_type === 'fixed' ? `-${COP(item.discount_amount)}` : `${formatQuantity(item.discount_percentage)} % (-${COP(item.discount_amount)})`}</span>
             )}
             {!hidePrices && !hideWorkOrderTax && parseFloat(item.tax_amount) > 0 && (
               <> · IVA {COP(item.tax_amount)}</>
@@ -1089,13 +1095,24 @@ export default function WorkOrderDetailPage() {
             placeholder="Precio" className={`${inputCls} w-28 !py-1.5`} />
         )}
         {!hidePrices && (
-          <label className="flex items-center gap-1 text-xs text-gray-500">
+          <div className="flex items-center gap-1 text-xs text-gray-500">
             Desc.
-            <input type="number" min="0" max="100" step="any" inputMode="decimal" value={editItemVals.discount_percentage}
-              onChange={e => setEditItemVals(vals => ({ ...vals, discount_percentage: e.target.value }))}
-              placeholder="0" className={`${inputCls} w-20 !py-1.5`} />
-            %
-          </label>
+            <select value={editItemVals.discount_type} aria-label="Tipo de descuento"
+              onChange={e => setEditItemVals(vals => ({ ...vals, discount_type: e.target.value, discount_value: '' }))}
+              className={`${inputCls} !w-14 !px-1 !py-1.5`}>
+              <option value="percentage">%</option>
+              <option value="fixed">$</option>
+            </select>
+            {editItemVals.discount_type === 'fixed' ? (
+              <NumericInput value={editItemVals.discount_value}
+                onChange={e => setEditItemVals(vals => ({ ...vals, discount_value: e.target.value }))}
+                placeholder="0" className={`${inputCls} w-24 !py-1.5`} />
+            ) : (
+              <input type="number" min="0" max="100" step="any" inputMode="decimal" value={editItemVals.discount_value}
+                onChange={e => setEditItemVals(vals => ({ ...vals, discount_value: e.target.value }))}
+                placeholder="0" className={`${inputCls} w-20 !py-1.5`} />
+            )}
+          </div>
         )}
         <button onClick={() => saveEditItem(item)} disabled={savingEditItem}
           className="text-xs bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700 disabled:opacity-50">
@@ -1854,10 +1871,24 @@ export default function WorkOrderDetailPage() {
                     )}
                     {!hidePrices && (
                       <div>
-                        <label className="text-xs text-gray-500 mb-0.5 block">Descuento %</label>
-                        <input type="number" min="0" max="100" step="any" inputMode="decimal" value={newItem.discount_percentage}
-                          onChange={e => setNewItem(p => ({ ...p, discount_percentage: e.target.value }))}
-                          placeholder="0" className={inputCls} />
+                        <label className="text-xs text-gray-500 mb-0.5 block">Descuento</label>
+                        <div className="flex gap-1">
+                          <select value={newItem.discount_type} aria-label="Tipo de descuento"
+                            onChange={e => setNewItem(p => ({ ...p, discount_type: e.target.value, discount_value: '' }))}
+                            className={`${inputCls} !w-16 !px-1`}>
+                            <option value="percentage">%</option>
+                            <option value="fixed">$</option>
+                          </select>
+                          {newItem.discount_type === 'fixed' ? (
+                            <NumericInput value={newItem.discount_value}
+                              onChange={e => setNewItem(p => ({ ...p, discount_value: e.target.value }))}
+                              placeholder="0" className={`${inputCls} flex-1 min-w-0`} />
+                          ) : (
+                            <input type="number" min="0" max="100" step="any" inputMode="decimal" value={newItem.discount_value}
+                              onChange={e => setNewItem(p => ({ ...p, discount_value: e.target.value }))}
+                              placeholder="0" className={`${inputCls} flex-1 min-w-0`} />
+                          )}
+                        </div>
                       </div>
                     )}
                     <label className="col-span-2 flex items-center gap-2 text-xs bg-amber-50 border border-amber-100 rounded-lg px-3 py-2 cursor-pointer">

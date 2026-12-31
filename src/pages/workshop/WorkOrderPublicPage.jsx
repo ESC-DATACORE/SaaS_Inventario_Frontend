@@ -224,7 +224,7 @@ function ItemsAndQuoteSection({ order, diagrams, token, primaryColor, onResponde
           {item.product_name}
         </p>
         <p className="text-xs text-gray-400 dark:text-gray-500">
-          x{item.quantity}{item.discount_percentage > 0 ? ` · Descuento ${String(item.discount_percentage).replace('.', ',')} %` : ''}{item.tax_amount > 0 ? ` · IVA ${COP(item.tax_amount)}` : ''}
+          x{item.quantity}{item.discount_amount > 0 ? ` · Descuento ${item.discount_type === 'fixed' ? COP(item.discount_amount) : `${String(item.discount_percentage).replace('.', ',')} %`}` : ''}{item.tax_amount > 0 ? ` · IVA ${COP(item.tax_amount)}` : ''}
           {item._pending && (
             <span className="ml-1.5 font-medium" style={{ color: primaryColor }}>· Nuevo, pendiente de tu aprobación</span>
           )}
