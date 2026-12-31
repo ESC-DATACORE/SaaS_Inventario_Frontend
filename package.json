@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "vite build && vite build --config vite.landing-ssr.config.js && node scripts/prerender-landing.js && node scripts/prerender-blog.js",
     "preview": "vite preview",
-    "test": "node --test src/utils/waChat.test.js src/utils/waEmbeddedSignup.test.js"
+    "test": "node --test src/utils/waChat.test.js src/utils/waEmbeddedSignup.test.js src/utils/__tests__/initialStockCheck.test.js"
   },
   "dependencies": {
     "@ericblade/quagga2": "^1.12.1",

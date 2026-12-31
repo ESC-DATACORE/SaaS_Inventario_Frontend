@@ -12,7 +12,10 @@ import {
   ArrowPathIcon,
   TrashIcon,
   BanknotesIcon,
-  DocumentCheckIcon
+  DocumentCheckIcon,
+  EyeIcon,
+  PencilSquareIcon,
+  NoSymbolIcon
 } from '@heroicons/react/24/outline';
 import { formatCurrency, toLocalDateString } from '../../utils/formatters';
 import NumericInput from '../../components/inputs/NumericInput';
@@ -27,7 +30,9 @@ import useUrlPageSync from '../../hooks/useUrlPageSync';
 import { getPreferredPageSize } from '../../utils/pageSize';
 import Combobox, { HighlightMatch } from '../../components/common/Combobox';
 import mergeById from '../../utils/mergeById';
-import { confirmDialog } from '../../utils/dialogs';
+import { confirmDialog, promptDialog } from '../../utils/dialogs';
+import ExpenseDetailModal from '../../components/finance/ExpenseDetailModal';
+import { DIAN_STATUS_LABEL, expenseStatusBadge, expenseToForm, expenseHasFiscalDetail, expenseMoneyLocked } from '../../utils/expenseDisplay';
 
 // Tratamiento de IVA del gasto: tarifa, exento (0 %, sí es IVA) o excluido
 // (no causa IVA). El valor 'excluido' viaja en tax_rate solo en el formulario.
@@ -75,8 +80,23 @@ const ExpensesPage = () => {
   const [loading, setLoading] = useState(true);
   const [expenses, setExpenses] = useState([]);
   const [summary, setSummary] = useState(null);
-  const [filters, setFilters] = useState({ category: '', payment_status: '', search: '' });
+  const [filters, setFilters] = useState({ category: '', payment_status: '', status: '', search: '' });
   const [showFormModal, setShowFormModal] = useState(false);
+  // Gasto que se edita en el formulario (null = nuevo gasto).
+  const [editingExpense, setEditingExpense] = useState(null);
+  // Detalle abierto; reloadKey lo refresca después de editar, pagar o anular.
+  const [detailId, setDetailId] = useState(null);
+  const [detailReload, setDetailReload] = useState(0);
+  // Evita registrar dos veces con doble clic (pasó en ESC DATACORE): el ref
+  // corta el segundo clic antes de que React re-renderice el botón deshabilitado.
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+  const guard = async (fn) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    try { await fn(); } finally { savingRef.current = false; setSaving(false); }
+  };
   const [form, setForm] = useState(emptyForm);
   const [showFiscalDetail, setShowFiscalDetail] = useState(false);
   // Sugerencia de retenciones del motor del backend (categoría del gasto →
@@ -109,11 +129,11 @@ const ExpensesPage = () => {
 
   useEffect(() => {
     setPage(1);
-  }, [filters.category, filters.payment_status, debouncedSearch]);
+  }, [filters.category, filters.payment_status, filters.status, debouncedSearch]);
 
   useEffect(() => {
     loadData();
-  }, [filters.category, filters.payment_status, debouncedSearch, page, pageSize]);
+  }, [filters.category, filters.payment_status, filters.status, debouncedSearch, page, pageSize]);
   useUrlPageSync(page, setPage);
 
   useEffect(() => {
@@ -131,6 +151,7 @@ const ExpensesPage = () => {
         expensesAPI.getAll({
           category: filters.category,
           payment_status: filters.payment_status,
+          status: filters.status || undefined,
           search: debouncedSearch || undefined,
           page,
           limit: pageSize,
@@ -150,7 +171,20 @@ const ExpensesPage = () => {
     }
   };
 
-  const handleCreate = async () => {
+  const closeForm = () => { setShowFormModal(false); setShowFiscalDetail(false); setEditingExpense(null); };
+
+  const openNew = () => { setEditingExpense(null); setForm(emptyForm); setShowFiscalDetail(false); setRatesTouched(false); setShowFormModal(true); };
+
+  const openEdit = (expense) => {
+    setEditingExpense(expense);
+    setForm(expenseToForm(expense, toLocalDateString));
+    setShowFiscalDetail(expenseHasFiscalDetail(expense));
+    if (expense.supplier) setSuppliers(prev => mergeById(prev, [expense.supplier]));
+    setRatesTouched(true); // al editar no se pisan las tarifas guardadas
+    setShowFormModal(true);
+  };
+
+  const handleCreate = () => guard(async () => {
     if (!form.description || !form.total_amount || parseFloat(form.total_amount) <= 0) {
       toast('Descripción y monto son obligatorios');
       return;
@@ -183,6 +217,17 @@ const ExpensesPage = () => {
           reteica_rate: parseFloat(form.reteica_rate) || 0,
           reteica_amount: reteicaAmount,
         });
+      } else if (editingExpense) {
+        // Edición sin bloque fiscal: el gasto no tiene IVA ni retenciones;
+        // la base sigue al total para que no quede desfasada.
+        Object.assign(payload, { subtotal: payload.total_amount, tax_amount: 0, inc_amount: 0 });
+        delete payload.supplier_id;
+        delete payload.tax_rate;
+        delete payload.inc_rate;
+        delete payload.requires_support_document;
+        delete payload.retefuente_rate;
+        delete payload.reteiva_rate;
+        delete payload.reteica_rate;
       } else {
         // Compatibilidad: sin detalle fiscal, no se envían subtotal/tax_*
         // ni retenciones — el backend mantiene el comportamiento anterior.
@@ -194,6 +239,18 @@ const ExpensesPage = () => {
         delete payload.retefuente_rate;
         delete payload.reteiva_rate;
         delete payload.reteica_rate;
+      }
+      if (editingExpense) {
+        // Al editar no se tocan pagos ni caja: eso va por "Pagar".
+        ['paid_now', 'payment_method', 'bank_account_id', 'cash_box_id'].forEach(k => delete payload[k]);
+        const res = await expensesAPI.update(editingExpense.id, payload);
+        toast.success('Gasto actualizado');
+        if (res?.accounting_warning) toast.error(res.accounting_warning, { duration: 10000 });
+        closeForm();
+        setForm(emptyForm);
+        loadData();
+        setDetailReload(k => k + 1);
+        return;
       }
       const created = (await expensesAPI.create(payload))?.data;
       setShowFormModal(false);
@@ -209,8 +266,35 @@ const ExpensesPage = () => {
         toast.success('Gasto registrado');
       }
     } catch (error) {
-      toast.error(error?.response?.data?.message || 'Error registrando el gasto');
+      // 409 = el mismo gasto ya quedó registrado hace un momento: se cierra el formulario.
+      if (error?.response?.status === 409) {
+        toast(error.response.data?.message || 'Este gasto ya se registró');
+        closeForm();
+        setForm(emptyForm);
+        loadData();
+        return;
+      }
+      toast.error(error?.response?.data?.message || (editingExpense ? 'Error actualizando el gasto' : 'Error registrando el gasto'));
     }
+  });
+
+  const handleVoid = async (expense) => {
+    const reason = await promptDialog(
+      'El gasto queda marcado como anulado y deja de contar en totales, cuentas por pagar, caja e informes. Se reversan sus asientos (gasto, pagos y notas de ajuste).',
+      { title: `Anular el gasto ${expense.expense_number}`, confirmText: 'Anular gasto', tone: 'danger', placeholder: 'Motivo (ej. registrado dos veces)', required: true, multiline: true },
+    );
+    if (!reason || !String(reason).trim()) return;
+    await guard(async () => {
+      try {
+        const res = await expensesAPI.voidExpense(expense.id, String(reason).trim());
+        toast.success(res?.message || 'Gasto anulado');
+        if (res?.accounting_warning) toast.error(res.accounting_warning, { duration: 10000 });
+        loadData();
+        setDetailReload(k => k + 1);
+      } catch (error) {
+        toast.error(error?.response?.data?.message || 'No se pudo anular el gasto', { duration: 8000 });
+      }
+    });
   };
 
   // Gasto ya registrado sin la marca: se marca y se abre su panel, sin
@@ -237,7 +321,7 @@ const ExpensesPage = () => {
     }
   };
 
-  const handleRegisterPayment = async () => {
+  const handleRegisterPayment = () => guard(async () => {
     if (!selectedExpense || !paymentAmount || parseFloat(paymentAmount) <= 0) {
       toast('Ingrese un monto válido');
       return;
@@ -258,9 +342,16 @@ const ExpensesPage = () => {
       setPaymentBankAccountId(null);
       setPaymentCashBoxId(null);
       loadData();
+      setDetailReload(k => k + 1);
     } catch (error) {
       toast.error(error?.response?.data?.message || 'Error registrando el pago');
     }
+  });
+
+  const openPayment = (e) => {
+    setSelectedExpense(e);
+    setPaymentAmount(String(e.balance ?? Math.max(parseFloat(e.total_amount) - parseFloat(e.total_retentions || 0) - parseFloat(e.paid_amount || 0), 0)));
+    setShowPaymentModal(true);
   };
 
   const formatDate = (date) => {
@@ -315,6 +406,8 @@ const ExpensesPage = () => {
   const categoryLabel = (value) => EXPENSE_CATEGORIES.find(c => c.value === value)?.label || value;
 
   const filteredExpenses = expenses;
+  // DS en la DIAN: valores y proveedor se corrigen con Nota de Ajuste.
+  const moneyLocked = !!editingExpense && expenseMoneyLocked(editingExpense);
 
   return (
     <Layout>
@@ -332,7 +425,7 @@ const ExpensesPage = () => {
               <ArrowPathIcon className="w-4 h-4" /> Actualizar
             </button>
             <button
-              onClick={() => { setForm(emptyForm); setShowFiscalDetail(false); setShowFormModal(true); }}
+              onClick={openNew}
               className="inline-flex items-center gap-2 px-3 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
             >
               <PlusIcon className="w-4 h-4" /> Nuevo Gasto
@@ -347,16 +440,25 @@ const ExpensesPage = () => {
               <BanknotesIcon className="w-4 h-4" /> Total Gastado
             </div>
             <div className="text-2xl font-bold text-gray-900">{formatCurrency(summary?.total_amount)}</div>
+            {Number(summary?.total_adjusted) !== 0 && (
+              <div className="text-xs text-gray-400 mt-1">Ya descuenta {formatCurrency(summary.total_adjusted)} en notas de ajuste</div>
+            )}
           </div>
           <div className="bg-white rounded-xl border border-gray-200 p-4">
             <div className="flex items-center gap-2 text-red-500 text-sm mb-1">
               <CurrencyDollarIcon className="w-4 h-4" /> Pendiente por Pagar
             </div>
             <div className="text-2xl font-bold text-red-600">{formatCurrency(summary?.total_pending)}</div>
+            {Number(summary?.total_credit_balance) > 0 && (
+              <div className="text-xs text-emerald-700 mt-1">Saldo a favor con proveedores: {formatCurrency(summary.total_credit_balance)}</div>
+            )}
           </div>
           <div className="bg-white rounded-xl border border-gray-200 p-4">
             <div className="text-gray-500 text-sm mb-1">Total de Gastos</div>
             <div className="text-2xl font-bold text-gray-900">{summary?.total_expenses ?? 0}</div>
+            {Number(summary?.total_voided) > 0 && (
+              <div className="text-xs text-gray-400 mt-1">+ {summary.total_voided} anulado{summary.total_voided === 1 ? '' : 's'} (no cuentan)</div>
+            )}
           </div>
         </div>
 
@@ -380,9 +482,18 @@ const ExpensesPage = () => {
             <option value="partial">Parcial</option>
             <option value="paid">Pagado</option>
           </select>
+          <select
+            value={filters.status}
+            onChange={e => setFilters(f => ({ ...f, status: e.target.value }))}
+            className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
+          >
+            <option value="">Vigentes y anulados</option>
+            <option value="active">Solo vigentes</option>
+            <option value="voided">Solo anulados</option>
+          </select>
           <input
             type="text"
-            placeholder="Buscar descripción / # gasto..."
+            placeholder="Buscar descripción, proveedor o # gasto..."
             value={filters.search}
             onChange={e => setFilters(f => ({ ...f, search: e.target.value }))}
             className="flex-1 min-w-[180px] px-3 py-1.5 border border-gray-300 rounded-lg text-sm"
@@ -407,8 +518,8 @@ const ExpensesPage = () => {
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
                 <tr>
-                  {['# Gasto', 'Descripción', 'Categoría', 'Fecha', 'Total', 'Saldo', 'Estado', ''].map(h => (
-                    <th key={h} className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wide">{h}</th>
+                  {['# / Fecha', 'Descripción', 'Pago', 'Doc. Soporte', 'Total', 'Saldo', 'Estado', ''].map(h => (
+                    <th key={h} className={`px-3 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide ${['Total', 'Saldo'].includes(h) ? 'text-right' : 'text-left'}`}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -420,69 +531,123 @@ const ExpensesPage = () => {
                   <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">Sin gastos registrados</td></tr>
                 )}
                 {filteredExpenses.map(e => {
-                  // Saldo con el proveedor: neto de retenciones (esas se le deben a la DIAN)
-                  const balance = Math.max(parseFloat(e.total_amount) - parseFloat(e.total_retentions || 0) - parseFloat(e.paid_amount || 0), 0);
+                  const voided = e.status === 'voided';
+                  // Saldo con el proveedor: neto de retenciones y notas de ajuste (lo calcula el backend).
+                  const balance = Number(e.balance ?? 0);
+                  const adjusted = Number(e.adjusted_amount || 0);
+                  const badge = expenseStatusBadge(e);
+                  const doc = e.support_document;
+                  const payments = e.payment_history || [];
+                  const lastPayment = payments[payments.length - 1];
+                  const creator = e.creator ? `${e.creator.first_name || ''} ${e.creator.last_name || ''}`.trim() : '';
                   return (
-                    <tr key={e.id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3 text-sm font-medium text-gray-900">{e.expense_number}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600">
-                        {e.description}
-                        {e.supplier?.name && <div className="text-xs text-gray-400">{e.supplier.name}</div>}
+                    <tr
+                      key={e.id}
+                      onClick={() => setDetailId(e.id)}
+                      className={`cursor-pointer hover:bg-gray-50 ${voided ? 'bg-red-50/40' : ''}`}
+                    >
+                      <td className="px-3 py-3 text-sm whitespace-nowrap">
+                        <div className={`font-medium ${voided ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{e.expense_number}</div>
+                        <div className="text-xs text-gray-500">{formatDate(e.expense_date)}</div>
+                      </td>
+                      <td className="px-3 py-3 text-sm text-gray-700 max-w-xs">
+                        <div className={`truncate ${voided ? 'text-gray-400' : ''}`} title={e.description}>{e.description}</div>
+                        <div className="text-xs text-gray-500 truncate">
+                          {[categoryLabel(e.category), e.supplier?.name, e.branch?.name].filter(Boolean).join(' · ')}
+                        </div>
                         {e.project && <div className="text-xs text-indigo-600">Proyecto {e.project.code} · {e.project.name}</div>}
+                        {creator && <div className="text-xs text-gray-400">Registró {creator}</div>}
+                        {voided && e.void_reason && <div className="text-xs text-red-600 truncate" title={e.void_reason}>Anulado: {e.void_reason}</div>}
                       </td>
-                      <td className="px-4 py-3 text-sm text-gray-600">{categoryLabel(e.category)}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600">{formatDate(e.expense_date)}</td>
-                      <td className="px-4 py-3 text-sm text-gray-600">{formatCurrency(e.total_amount)}</td>
-                      <td className="px-4 py-3 text-sm font-semibold text-gray-900">
-                        {formatCurrency(balance)}
-                        {parseFloat(e.total_retentions || 0) > 0 && (
-                          <div className="text-xs font-normal text-gray-400">Ret. {formatCurrency(e.total_retentions)}</div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
-                          e.payment_status === 'paid' ? 'bg-green-100 text-green-700'
-                          : e.payment_status === 'partial' ? 'bg-yellow-100 text-yellow-700'
-                          : 'bg-gray-100 text-gray-600'
-                        }`}>
-                          {e.payment_status === 'paid' ? 'Pagado' : e.payment_status === 'partial' ? 'Parcial' : 'Pendiente'}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
-                        {e.requires_support_document ? (
-                          <button
-                            onClick={() => setSupportDocExpense(e)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 mr-2"
-                            title="Documento Soporte DIAN"
-                          >
-                            <DocumentCheckIcon className="w-4 h-4" /> Doc. Soporte
-                          </button>
+                      <td className="px-3 py-3 text-xs text-gray-600 whitespace-nowrap">
+                        {lastPayment ? (
+                          <>
+                            <div>{lastPayment.method || e.payment_method || '—'}</div>
+                            <div className="text-gray-400">{formatDate(lastPayment.date)}{payments.length > 1 ? ` · ${payments.length} pagos` : ''}</div>
+                          </>
                         ) : (
-                          <button
-                            onClick={() => enableSupportDocument(e)}
-                            className="inline-flex items-center gap-1 px-2 py-1.5 text-xs text-gray-500 border border-gray-200 rounded-lg hover:bg-gray-50 mr-2"
-                            title="Este gasto requiere Documento Soporte (el vendedor no factura)"
-                          >
-                            <DocumentCheckIcon className="w-4 h-4" /> + Doc. Soporte
-                          </button>
+                          <span className="text-gray-400">{e.due_date ? `Vence ${formatDate(e.due_date)}` : 'Sin pagos'}</span>
                         )}
-                        <button
-                          onClick={() => setAttachmentsExpense(e)}
-                          className="px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-lg hover:bg-gray-50 mr-2"
-                          title="Factura, soporte de pago y otros archivos"
-                        >
-                          Soportes
-                        </button>
-                        {e.payment_status !== 'paid' && (
+                      </td>
+                      <td className="px-3 py-3 text-xs whitespace-nowrap">
+                        {doc ? (
+                          <>
+                            <div className="font-medium text-gray-800">{doc.support_document_number || '—'}</div>
+                            <div className={doc.dian_status === 'accepted' ? 'text-green-700' : doc.dian_status === 'rejected' ? 'text-red-600' : 'text-amber-600'}>
+                              {DIAN_STATUS_LABEL[doc.dian_status] || doc.dian_status}
+                            </div>
+                            {(doc.adjustments || []).filter(a => a.dian_status === 'accepted').map(a => (
+                              <div key={a.id} className="text-gray-500">{a.adjustment_number} {a.adjustment_type === 'credit' ? '−' : '+'}{formatCurrency(a.total_amount)}</div>
+                            ))}
+                          </>
+                        ) : e.requires_support_document ? (
+                          <span className="text-amber-600">Por generar</span>
+                        ) : <span className="text-gray-300">—</span>}
+                      </td>
+                      <td className="px-3 py-3 text-sm text-right whitespace-nowrap">
+                        {adjusted !== 0 && !voided ? (
+                          <>
+                            <div className="text-gray-900">{formatCurrency(e.effective_total)}</div>
+                            <div className="text-xs text-gray-400 line-through">{formatCurrency(e.total_amount)}</div>
+                          </>
+                        ) : (
+                          <div className={voided ? 'text-gray-400 line-through' : 'text-gray-700'}>{formatCurrency(e.total_amount)}</div>
+                        )}
+                        {parseFloat(e.total_retentions || 0) > 0 && (
+                          <div className="text-xs text-gray-400">Ret. {formatCurrency(e.total_retentions)}</div>
+                        )}
+                      </td>
+                      <td className="px-3 py-3 text-sm text-right font-semibold whitespace-nowrap">
+                        {voided ? <span className="text-gray-300">—</span>
+                          : Number(e.credit_balance) > 0
+                            ? <span className="text-emerald-700" title="Pagado de más (nota de ajuste sobre un gasto pagado)">A favor {formatCurrency(e.credit_balance)}</span>
+                            : <span className={balance > 0 ? 'text-red-600' : 'text-gray-900'}>{formatCurrency(balance)}</span>}
+                      </td>
+                      <td className="px-3 py-3">
+                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full whitespace-nowrap ${badge.cls}`}>{badge.label}</span>
+                      </td>
+                      <td className="px-3 py-3 text-right whitespace-nowrap" onClick={ev => ev.stopPropagation()}>
+                        {!voided && balance > 0 && (
                           <button
-                            onClick={() => { setSelectedExpense(e); setPaymentAmount(String(balance)); setShowPaymentModal(true); }}
+                            onClick={() => openPayment(e)}
                             className="px-3 py-1.5 text-xs font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 mr-2"
                           >
                             Pagar
                           </button>
                         )}
-                        {canDelete && parseFloat(e.paid_amount || 0) === 0 && (
-                          <button onClick={() => handleDelete(e)} className="text-gray-400 hover:text-red-600">
+                        {!voided && !e.requires_support_document && (
+                          <button
+                            onClick={() => enableSupportDocument(e)}
+                            className="inline-flex items-center gap-1 px-2 py-1.5 text-xs text-gray-500 border border-gray-200 rounded-lg hover:bg-gray-50 mr-2"
+                            title="Este gasto requiere Documento Soporte (el vendedor no factura)"
+                          >
+                            <DocumentCheckIcon className="w-4 h-4" /> + DS
+                          </button>
+                        )}
+                        {e.requires_support_document && (
+                          <button
+                            onClick={() => setSupportDocExpense(e)}
+                            className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 mr-2"
+                            title="Documento Soporte DIAN"
+                          >
+                            <DocumentCheckIcon className="w-4 h-4" /> DS
+                          </button>
+                        )}
+                        <button onClick={() => setDetailId(e.id)} className="p-1.5 text-gray-400 hover:text-blue-600" title="Ver detalle">
+                          <EyeIcon className="w-4 h-4" />
+                        </button>
+                        {!voided && (
+                          <button onClick={() => openEdit(e)} className="p-1.5 text-gray-400 hover:text-blue-600" title="Editar">
+                            <PencilSquareIcon className="w-4 h-4" />
+                          </button>
+                        )}
+                        {!voided && canDelete && (parseFloat(e.paid_amount || 0) > 0 || doc) && (
+                          <button onClick={() => handleVoid(e)} className="p-1.5 text-gray-400 hover:text-red-600" title="Anular">
+                            <NoSymbolIcon className="w-4 h-4" />
+                          </button>
+                        )}
+                        {!voided && canDelete && parseFloat(e.paid_amount || 0) === 0 && !doc && (
+                          <button onClick={() => handleDelete(e)} className="p-1.5 text-gray-400 hover:text-red-600" title="Eliminar">
                             <TrashIcon className="w-4 h-4" />
                           </button>
                         )}
@@ -512,7 +677,15 @@ const ExpensesPage = () => {
       {showFormModal && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl w-full max-w-md p-5 space-y-3 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold text-gray-900">Nuevo Gasto</h3>
+            <h3 className="text-lg font-semibold text-gray-900">{editingExpense ? `Editar gasto ${editingExpense.expense_number}` : 'Nuevo Gasto'}</h3>
+            {editingExpense && expenseMoneyLocked(editingExpense) && (
+              <p className="text-xs bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-2">
+                Tiene el Documento Soporte {editingExpense.support_document?.support_document_number} en la DIAN: los valores y el proveedor no se pueden cambiar aquí. Corrígelos con una Nota de Ajuste desde "Doc. Soporte".
+              </p>
+            )}
+            {editingExpense && parseFloat(editingExpense.paid_amount || 0) > 0 && (
+              <p className="text-xs text-gray-500">Los pagos no se editan aquí. Si el gasto no correspondía, usa "Anular".</p>
+            )}
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Categoría</label>
@@ -548,7 +721,8 @@ const ExpensesPage = () => {
                 <NumericInput
                   value={form.total_amount}
                   onChange={e => setForm(f => ({ ...f, total_amount: e.target.value }))}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  disabled={moneyLocked}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg disabled:bg-gray-100"
                 />
               </div>
               <div>
@@ -562,6 +736,7 @@ const ExpensesPage = () => {
               </div>
             </div>
 
+            {!editingExpense && (
             <div className="flex items-center gap-2">
               <input
                 id="paid_now"
@@ -571,8 +746,9 @@ const ExpensesPage = () => {
               />
               <label htmlFor="paid_now" className="text-sm text-gray-700">Ya está pagado (registrar de una vez el pago completo)</label>
             </div>
+            )}
 
-            {!form.paid_now && (
+            {(!form.paid_now || editingExpense) && (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Fecha de vencimiento (opcional)</label>
                 <input
@@ -584,6 +760,7 @@ const ExpensesPage = () => {
               </div>
             )}
 
+            {!editingExpense && (
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Método de pago</label>
               <select
@@ -597,14 +774,15 @@ const ExpensesPage = () => {
                 <option>Cheque</option>
               </select>
             </div>
+            )}
 
-            {form.paid_now && form.payment_method !== 'Efectivo' && (
+            {!editingExpense && form.paid_now && form.payment_method !== 'Efectivo' && (
               <BankAccountSelect
                 value={form.bank_account_id}
                 onChange={id => setForm(f => ({ ...f, bank_account_id: id }))}
               />
             )}
-            {form.paid_now && (
+            {!editingExpense && form.paid_now && (
               <CashBoxSelect
                 method={form.payment_method}
                 concept="gastos"
@@ -637,7 +815,7 @@ const ExpensesPage = () => {
               </button>
 
               {showFiscalDetail && (
-                <div className="mt-3 space-y-3 bg-gray-50 rounded-lg p-3">
+                <fieldset disabled={moneyLocked} className="mt-3 space-y-3 bg-gray-50 rounded-lg p-3 disabled:opacity-70">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">Proveedor</label>
                     <Combobox
@@ -754,22 +932,23 @@ const ExpensesPage = () => {
                       </ul>
                     )}
                   </details>
-                </div>
+                </fieldset>
               )}
             </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <button
-                onClick={() => { setShowFormModal(false); setShowFiscalDetail(false); }}
+                onClick={closeForm}
                 className="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleCreate}
-                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700"
+                disabled={saving}
+                className="px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-60 disabled:cursor-wait"
               >
-                Guardar
+                {saving ? 'Guardando…' : editingExpense ? 'Guardar cambios' : 'Guardar'}
               </button>
             </div>
           </div>
@@ -819,14 +998,27 @@ const ExpensesPage = () => {
               </button>
               <button
                 onClick={handleRegisterPayment}
-                className="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700"
+                disabled={saving}
+                className="px-4 py-2 text-sm font-medium text-white bg-green-600 rounded-lg hover:bg-green-700 disabled:opacity-60 disabled:cursor-wait"
               >
-                Registrar Pago
+                {saving ? 'Registrando…' : 'Registrar Pago'}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      <ExpenseDetailModal
+        expenseId={detailId}
+        reloadKey={detailReload}
+        canVoid={canDelete}
+        onClose={() => setDetailId(null)}
+        onEdit={(e) => { setDetailId(null); openEdit(e); }}
+        onVoid={handleVoid}
+        onPay={(e) => { setDetailId(null); openPayment(e); }}
+        onSupportDocument={(e) => setSupportDocExpense(e)}
+        onAttachments={(e) => setAttachmentsExpense(e)}
+      />
 
       {/* Modal Documento Soporte DIAN */}
       <Modal isOpen={!!attachmentsExpense} onClose={() => setAttachmentsExpense(null)} title={`Soportes · ${attachmentsExpense?.expense_number || ''}`} size="md">

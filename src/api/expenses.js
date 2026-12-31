@@ -26,6 +26,10 @@ export const expensesAPI = {
     const response = await api.delete(`/expenses/${id}`);
     return response.data;
   },
+  voidExpense: async (id, reason) => {
+    const response = await api.post(`/expenses/${id}/void`, { reason });
+    return response.data;
+  },
   registerPayment: async (id, payload) => {
     const response = await api.post(`/expenses/${id}/payments`, payload);
     return response.data;

@@ -15,6 +15,8 @@ import { productsAPI } from '../../api/products';
 import RuntConsultaModal from '../workshop/RuntConsultaModal';
 import UnspscPicker from './UnspscPicker';
 import { chartOfAccountsAPI } from '../../api/accounting';
+import { initialStockWarnings } from '../../utils/initialStockCheck';
+import { confirmDialog } from '../../utils/dialogs';
 
 // newKind: 'labor' | 'services' abre un producto NUEVO ya como mano de obra o
 // servicio (pestañas de la página de Productos).
@@ -357,9 +359,25 @@ const ProductFormModal = ({ isOpen, onClose, product = null, newKind = null }) =
       .catch(() => setLedgerAccounts(null));
   }, [isOpen]);
 
+  // Stock inicial sospechoso (p. ej. el precio digitado en el campo de stock).
+  const stockWarnings = !product && formData.product_type !== 'service' && formData.product_type !== 'vehicle'
+    ? initialStockWarnings({ stock: formData.current_stock, cost: formData.average_cost, basePrice: formData.base_price, salePrice: formData.sale_price })
+    : [];
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaveError('');
+
+    if (stockWarnings.length) {
+      const ok = await confirmDialog(
+        `${stockWarnings.join('\n\n')}\n\nEl stock inicial entra al inventario y genera su asiento contable. ¿Seguro que el stock inicial es ${formData.current_stock}?`,
+        { title: 'Revisa el stock inicial', confirmText: 'Sí, el stock es correcto', cancelText: 'Corregir', tone: 'danger' },
+      );
+      if (!ok) {
+        document.querySelector('input[name="current_stock"]')?.focus();
+        return;
+      }
+    }
 
     const dataToSend = {
       ...formData,
@@ -1015,6 +1033,11 @@ const ProductFormModal = ({ isOpen, onClose, product = null, newKind = null }) =
                 />
                 {product && (
                   <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">Usa Ajustes o Compras para modificar el stock</p>
+                )}
+                {stockWarnings.length > 0 && (
+                  <div className="mt-1 text-xs text-red-600 dark:text-red-400 space-y-0.5">
+                    {stockWarnings.map((w) => <p key={w}>⚠ {w}</p>)}
+                  </div>
                 )}
               </div>
 
