@@ -349,3 +349,21 @@ body {
   overflow-y: auto;
   align-items: safe center;
 }
+
+/* Respuestas de Nexa (chat interno) renderizadas desde Markdown. */
+.nexa-md > :first-child { margin-top: 0; }
+.nexa-md > :last-child { margin-bottom: 0; }
+.nexa-md p { margin: 0.35rem 0; }
+.nexa-md strong { font-weight: 600; }
+.nexa-md ul, .nexa-md ol { margin: 0.35rem 0; padding-left: 1.1rem; }
+.nexa-md ul { list-style: disc; }
+.nexa-md ol { list-style: decimal; }
+.nexa-md li { margin: 0.15rem 0; }
+.nexa-md h1, .nexa-md h2, .nexa-md h3, .nexa-md h4 { font-weight: 600; font-size: 13px; margin: 0.5rem 0 0.25rem; }
+.nexa-md a { color: #CF3A0B; text-decoration: underline; }
+.nexa-md code { font-size: 12px; background: rgba(0,0,0,0.06); padding: 0 3px; border-radius: 3px; }
+.nexa-md table { display: block; overflow-x: auto; border-collapse: collapse; margin: 0.4rem 0; font-size: 12px; max-width: 100%; }
+.nexa-md th, .nexa-md td { border: 1px solid rgba(0,0,0,0.12); padding: 3px 6px; text-align: left; white-space: nowrap; }
+.nexa-md th { background: rgba(0,0,0,0.04); font-weight: 600; }
+.dark .nexa-md th, .dark .nexa-md td { border-color: rgba(255,255,255,0.15); }
+.dark .nexa-md code, .dark .nexa-md th { background: rgba(255,255,255,0.08); }

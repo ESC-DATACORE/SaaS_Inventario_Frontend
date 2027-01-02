@@ -10,6 +10,7 @@ import useAuthStore from '../../store/authStore';
 import useNexaStore from '../../store/nexaStore';
 import useTenantStore from '../../store/tenantStore';
 import NexaIcon from './NexaIcon';
+import { renderChatMarkdown } from '../../utils/chatMarkdown';
 
 // Mismos roles que ALLOWED_ROLES en el backend (aiAssistant.controller.js).
 // Es solo cosmético: el backend es quien realmente decide el acceso.
@@ -175,7 +176,7 @@ export default function NexaChatWidget() {
             {messages.map((m, i) => (
               <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-snug whitespace-pre-wrap ${
+                  className={`max-w-[85%] rounded-2xl px-3 py-2 text-[13px] leading-snug ${m.role === 'user' || m.isError ? 'whitespace-pre-wrap' : ''} ${
                     m.role === 'user'
                       ? 'bg-[#CF3A0B] text-white rounded-br-sm'
                       : m.isError
@@ -183,7 +184,9 @@ export default function NexaChatWidget() {
                       : 'bg-white dark:bg-graphite-2 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-white/10 rounded-bl-sm'
                   }`}
                 >
-                  {m.content}
+                  {m.role === 'user' || m.isError ? m.content : (
+                    <div className="nexa-md" dangerouslySetInnerHTML={{ __html: renderChatMarkdown(m.content) }} />
+                  )}
                   <ToolBadges toolCalls={m.tool_calls} />
                 </div>
               </div>
