@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Bot } from 'lucide-react';
 import crmApi from '../../api/crm';
+import { usersAPI } from '../../api/users';
 import { formatCurrency } from '../../utils/formatters';
 
 const PLACEHOLDER = `Ejemplo:
@@ -18,11 +19,17 @@ export default function NexaWhatsAppSettings() {
   const [data, setData] = useState(null);
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [users, setUsers] = useState([]);
 
   const load = () => crmApi.getNexaWa()
     .then((r) => { setData(r.data?.data || null); setForm(r.data?.data?.settings || null); })
     .catch(() => setData(null));
   useEffect(() => { load(); }, []);
+  useEffect(() => {
+    usersAPI.getAll({ limit: 200, is_active: true, has_system_access: true })
+      .then((r) => { const d = r?.data ?? r; setUsers(Array.isArray(d) ? d : (d?.users || d?.data || [])); })
+      .catch(() => setUsers([]));
+  }, []);
 
   if (!data || !form) return null;
 
@@ -128,9 +135,46 @@ export default function NexaWhatsAppSettings() {
             </span>
           </label>
 
+          <div className="border border-emerald-100 bg-emerald-50/40 rounded-lg p-3 space-y-3">
+            <label className="flex items-start gap-2 text-xs text-gray-700">
+              <input type="checkbox" checked={form.sales_mode} onChange={(e) => set('sales_mode', e.target.checked)} className="mt-0.5 h-4 w-4 accent-violet-600" />
+              <span>
+                <b className="text-gray-900">Agente de ventas para números nuevos</b>
+                <span className="block text-gray-500">
+                  Atiende a quien no es cliente: pregunta qué necesita, lo registra como prospecto, abre el negocio en el CRM
+                  y deja una cotización en borrador para que un asesor la revise y la envíe. Nexa nunca envía cotizaciones
+                  ni promete precios finales.
+                </span>
+              </span>
+            </label>
+            {form.sales_mode && (
+              <div className="grid sm:grid-cols-2 gap-3">
+                <label className="block">
+                  <span className="block text-xs font-medium text-gray-700 mb-1">Asesor de los negocios que abre</span>
+                  <select value={form.lead_owner_user_id || ''} onChange={(e) => set('lead_owner_user_id', e.target.value || null)} className="w-full text-xs border border-gray-300 rounded-lg px-2 py-2 bg-white">
+                    <option value="">Según las reglas del CRM</option>
+                    {users.map((u) => (
+                      <option key={u.id} value={u.id}>{[u.first_name, u.last_name].filter(Boolean).join(' ') || u.email}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="block text-xs font-medium text-gray-700 mb-1">Seguimiento si deja de responder</span>
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" checked={form.followup_enabled} onChange={(e) => set('followup_enabled', e.target.checked)} className="h-4 w-4 accent-violet-600" />
+                    <input type="number" min={1} max={20} value={form.followup_hours} disabled={!form.followup_enabled}
+                      onChange={(e) => set('followup_hours', e.target.value)} className="w-20 text-xs border border-gray-300 rounded-lg px-2 py-2 disabled:bg-gray-100" />
+                    <span className="text-xs text-gray-600">horas</span>
+                  </div>
+                  <span className="block text-[11px] text-gray-500 mt-0.5">Escribe una sola vez, dentro de las 24 h gratis de WhatsApp. No se cobra.</span>
+                </label>
+              </div>
+            )}
+          </div>
+
           <p className="text-[11px] text-gray-500">
             Nexa solo consulta los datos del cliente dueño del número que escribe. Si el número no está registrado como
-            cliente, solo da la información general y ofrece un asesor. No puede escuchar audios ni ver fotos.
+            cliente, da la información general y, con el agente de ventas, lo atiende como prospecto. No puede escuchar audios ni ver fotos.
           </p>
 
           <div className="flex justify-end">

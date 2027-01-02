@@ -92,6 +92,7 @@ const crmApi = {
   getNexaWa: () => api.get('/crm/whatsapp/nexa'),
   saveNexaWa: (data) => api.put('/crm/whatsapp/nexa', data),
   setConversationNexa: (id, action) => api.post(`/crm/whatsapp/conversations/${id}/nexa`, { action }),
+  linkConversationCustomer: (id, body) => api.post(`/crm/whatsapp/conversations/${id}/customer`, body),
   setWaEventTemplate: (event, body) => api.put(`/crm/whatsapp/event-templates/${event}`, body),
   getWaTemplatePack: () => api.get('/crm/whatsapp/template-pack'),
   createWaTemplatePack: () => api.post('/crm/whatsapp/template-pack', {}, { timeout: 120000 }),

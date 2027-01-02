@@ -5,6 +5,7 @@ import CrmSubNav from '../../components/crm/CrmSubNav';
 import DealModal from '../../components/crm/DealModal';
 import NewDealModal from '../../components/crm/NewDealModal';
 import WaTemplatePickerModal from '../../components/crm/WaTemplatePickerModal';
+import SaveWaCustomerModal from '../../components/crm/SaveWaCustomerModal';
 import { groupMessagesByDay, phoneKey } from '../../utils/waChat';
 import { formatColombianPhone } from '../../utils/whatsapp';
 import crmApi from '../../api/crm';
@@ -323,6 +324,7 @@ export default function WhatsAppInboxPage() {
   const [openDeals, setOpenDeals] = useState([]);
   const [dealOpp, setDealOpp] = useState(null);
   const [newDealOpen, setNewDealOpen] = useState(false);
+  const [saveCustomerOpen, setSaveCustomerOpen] = useState(false);
 
   const loadDeals = useCallback(async () => {
     try {
@@ -599,7 +601,9 @@ export default function WhatsAppInboxPage() {
     });
     const offNexa = on('wa:nexa-handoff', (payload) => {
       if (!payload?.conversation_id) return;
-      toast(`Nexa pasó el chat de ${payload.contact} a tu equipo: ${payload.reason}`, { icon: '🙋', duration: 8000 });
+      if (payload.kind === 'lead') toast(`Nexa registró a ${payload.contact} como prospecto: ${payload.reason}`, { icon: '🌱', duration: 8000 });
+      else if (payload.kind === 'quote') toast(`${payload.contact}: ${payload.reason}`, { icon: '🧾', duration: 10000 });
+      else toast(`Nexa pasó el chat de ${payload.contact} a tu equipo: ${payload.reason}`, { icon: '🙋', duration: 8000 });
     });
     return () => { offMsg(); offAssign(); offUpd(); offNexa(); };
   }, [on, selectedId, loadConversations]);
@@ -1176,6 +1180,12 @@ export default function WhatsAppInboxPage() {
                         </button>
                       );
                     })()}
+                    {!selected.customer_id && (
+                      <button type="button" onClick={() => setSaveCustomerOpen(true)} title="Guardar este número como cliente"
+                        className="inline-flex items-center gap-1 !px-2.5 !py-1 rounded-full !text-[11px] font-semibold border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition whitespace-nowrap">
+                        <UserPlus size={12} /> Guardar cliente
+                      </button>
+                    )}
                     {selectedDeal ? (
                       <button type="button" onClick={() => openDeal(selectedDeal.id)} title="Abrir el negocio"
                         className="inline-flex items-center gap-1.5 !px-2.5 !py-1 rounded-full !text-[11px] font-medium border border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:text-gray-900 transition whitespace-nowrap">
@@ -1555,6 +1565,14 @@ export default function WhatsAppInboxPage() {
 
       <DealModal opportunity={dealOpp} stage={stageByKey[dealOpp?.stage]}
         onClose={() => setDealOpp(null)} onChanged={loadDeals} />
+
+      {saveCustomerOpen && selected && (
+        <SaveWaCustomerModal conversation={selected} onClose={() => setSaveCustomerOpen(false)}
+          onSaved={(conv) => {
+            if (conv?.id) setConversations((prev) => prev.map((c) => (c.id === conv.id ? { ...c, ...conv } : c)));
+            loadDeals();
+          }} />
+      )}
 
       <NewDealModal
         isOpen={newDealOpen}
