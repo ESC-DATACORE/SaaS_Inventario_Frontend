@@ -440,8 +440,8 @@ const ExpensesPage = () => {
               <BanknotesIcon className="w-4 h-4" /> Total Gastado
             </div>
             <div className="text-2xl font-bold text-gray-900">{formatCurrency(summary?.total_amount)}</div>
-            {Number(summary?.total_adjusted) !== 0 && (
-              <div className="text-xs text-gray-400 mt-1">Ya descuenta {formatCurrency(summary.total_adjusted)} en notas de ajuste</div>
+            {Number(summary?.total_adjusted || 0) !== 0 && (
+              <div className="text-xs text-gray-400 mt-1">Ya descuenta {formatCurrency(summary?.total_adjusted)} en notas de ajuste</div>
             )}
           </div>
           <div className="bg-white rounded-xl border border-gray-200 p-4">
@@ -450,7 +450,7 @@ const ExpensesPage = () => {
             </div>
             <div className="text-2xl font-bold text-red-600">{formatCurrency(summary?.total_pending)}</div>
             {Number(summary?.total_credit_balance) > 0 && (
-              <div className="text-xs text-emerald-700 mt-1">Saldo a favor con proveedores: {formatCurrency(summary.total_credit_balance)}</div>
+              <div className="text-xs text-emerald-700 mt-1">Saldo a favor con proveedores: {formatCurrency(summary?.total_credit_balance)}</div>
             )}
           </div>
           <div className="bg-white rounded-xl border border-gray-200 p-4">

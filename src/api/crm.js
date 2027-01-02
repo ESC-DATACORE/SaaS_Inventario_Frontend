@@ -88,6 +88,10 @@ const crmApi = {
   getWaAutoSend: () => api.get('/crm/whatsapp/auto-send'),
   setWaAutoSend: (enabled) => api.put('/crm/whatsapp/auto-send', { enabled }),
   getWaUsage: (month) => api.get('/crm/whatsapp/usage', { params: { month } }),
+  // Nexa atendiendo clientes por WhatsApp.
+  getNexaWa: () => api.get('/crm/whatsapp/nexa'),
+  saveNexaWa: (data) => api.put('/crm/whatsapp/nexa', data),
+  setConversationNexa: (id, action) => api.post(`/crm/whatsapp/conversations/${id}/nexa`, { action }),
   setWaEventTemplate: (event, body) => api.put(`/crm/whatsapp/event-templates/${event}`, body),
   getWaTemplatePack: () => api.get('/crm/whatsapp/template-pack'),
   createWaTemplatePack: () => api.post('/crm/whatsapp/template-pack', {}, { timeout: 120000 }),

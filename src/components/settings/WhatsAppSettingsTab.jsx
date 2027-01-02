@@ -9,6 +9,7 @@ import useTenantStore from '../../store/tenantStore';
 import MetaLeadAdsSection from './MetaLeadAdsSection';
 import WaEventTemplatesSection from './WaEventTemplatesSection';
 import WaUsageAndAutoSend from './WaUsageAndAutoSend';
+import NexaWhatsAppSettings from './NexaWhatsAppSettings';
 import { invalidateWhatsAppPitboxStatus } from '../../hooks/useWhatsAppPitbox';
 import { confirmDialog } from '../../utils/dialogs';
 import { parseEmbeddedSignupMessage } from '../../utils/waEmbeddedSignup';
@@ -487,6 +488,8 @@ export default function WhatsAppSettingsTab() {
             </a>
           </div>
         )}
+
+        {(cloudConnected || waStatus?.demo_mode) && <NexaWhatsAppSettings />}
 
         {(() => {
           const demoOn = !!waStatus?.demo_mode;

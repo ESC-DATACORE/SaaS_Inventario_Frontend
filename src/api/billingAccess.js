@@ -21,6 +21,8 @@ export const billingAccessAPI = {
   saveWaUsage: (payload) => api.put('/superadmin/billing-access/wa-usage', payload),
   waUsageProducts: (q) => api.get('/superadmin/billing-access/wa-usage/products', { params: { q } }),
   waUsageMargin: (month) => api.get('/superadmin/billing-access/wa-usage/margin', { params: { month }, timeout: 60000 }),
+  // Nexa en WhatsApp: habilitar por empresa y plan propio (null = el general)
+  saveNexaTenant: (tenantId, payload) => api.put(`/superadmin/billing-access/wa-usage/nexa/${tenantId}`, payload),
 };
 
 export default billingAccessAPI;

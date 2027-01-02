@@ -12,6 +12,7 @@ import Loading from '@components/common/Loading';
 import billingAccessAPI from '../../api/billingAccess';
 import { confirmDialog } from '../../utils/dialogs';
 import WaUsageBillingCard from './WaUsageBillingCard';
+import NexaBillingCard from './NexaBillingCard';
 import { localeDateTime } from '../../utils/formatters';
 
 const inputCls = 'w-full border border-gray-200 dark:border-white/10 rounded-lg px-3 py-2 text-sm bg-white dark:bg-graphite-2 text-gray-900 dark:text-white';
@@ -296,6 +297,7 @@ export default function SuperAdminBillingAccess() {
       </div>
 
       <WaUsageBillingCard billingTenantId={data.config.billing_tenant_id} />
+      <NexaBillingCard billingTenantId={data.config.billing_tenant_id} tenants={data.tenants} />
     </div>
   );
 }

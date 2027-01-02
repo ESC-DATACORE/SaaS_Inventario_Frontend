@@ -23,7 +23,7 @@ const CATS = [
   ['service', 'Servicio', 'Solo si Meta cobra la atención'],
 ];
 
-function ProductPicker({ value, onChange }) {
+export function ProductPicker({ value, onChange }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
   const [open, setOpen] = useState(false);

@@ -15,7 +15,7 @@ import {
   MessageCircle, Search, Send, UserPlus, CheckCheck, Check, Loader2,
   Sparkles, Pin, PinOff, Clock, StickyNote, Settings2, SlidersHorizontal,
   AlertTriangle, CircleDot, ExternalLink, Paperclip, Mic, Square, FileText, X,
-  ArrowLeft, ArrowUpRight, Plus, User as UserIcon,
+  ArrowLeft, ArrowUpRight, Plus, User as UserIcon, Bot,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { localeDateTime } from '../../utils/formatters';
@@ -276,6 +276,14 @@ export default function WhatsAppInboxPage() {
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  // Nexa atendiendo clientes (Configuración → WhatsApp). null = sin Nexa.
+  const [nexaCfg, setNexaCfg] = useState(null);
+  const [nexaBusy, setNexaBusy] = useState(false);
+  useEffect(() => {
+    crmApi.getNexaWa()
+      .then((r) => { const d = r.data?.data; setNexaCfg(d?.allowed && d?.settings?.enabled ? d.settings : null); })
+      .catch(() => setNexaCfg(null));
+  }, []);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('all');
   const [advisors, setAdvisors] = useState([]);
@@ -589,7 +597,11 @@ export default function WhatsAppInboxPage() {
       if (!c?.id) return;
       setConversations((prev) => prev.map((x) => (x.id === c.id ? { ...x, ...c } : x)));
     });
-    return () => { offMsg(); offAssign(); offUpd(); };
+    const offNexa = on('wa:nexa-handoff', (payload) => {
+      if (!payload?.conversation_id) return;
+      toast(`Nexa pasó el chat de ${payload.contact} a tu equipo: ${payload.reason}`, { icon: '🙋', duration: 8000 });
+    });
+    return () => { offMsg(); offAssign(); offUpd(); offNexa(); };
   }, [on, selectedId, loadConversations]);
 
   const patchConversation = async (patch) => {
@@ -749,6 +761,30 @@ export default function WhatsAppInboxPage() {
       toast.success(assignedUserId ? 'Conversación asignada' : 'En cola');
     } catch (err) {
       toast.error(err.response?.data?.message || 'No se pudo asignar');
+    }
+  };
+
+  // Estado de Nexa en el chat (mismo criterio que services/ai/nexaWhatsApp).
+  const nexaState = (c) => {
+    if (!nexaCfg || !c) return null;
+    const active = c.ai_pause_reason !== 'off' && (nexaCfg.mode === 'all' || c.ai_enabled === true);
+    const paused = active && c.ai_paused_until && new Date(c.ai_paused_until) > new Date();
+    return { active, paused, until: paused ? c.ai_paused_until : null, reason: paused ? c.ai_pause_reason : null };
+  };
+
+  const toggleNexa = async () => {
+    const st = nexaState(selected);
+    if (!st || !selectedId || nexaBusy) return;
+    const action = !st.active ? 'on' : st.paused ? 'resume' : 'off';
+    setNexaBusy(true);
+    try {
+      const res = await crmApi.setConversationNexa(selectedId, action);
+      setConversations((prev) => prev.map((c) => (c.id === selectedId ? { ...c, ...res.data.data } : c)));
+      toast.success(action === 'off' ? 'Nexa no responderá este chat' : 'Nexa vuelve a atender este chat');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'No se pudo cambiar');
+    } finally {
+      setNexaBusy(false);
     }
   };
 
@@ -1123,6 +1159,23 @@ export default function WhatsAppInboxPage() {
                         {selected.window.open ? 'Ventana 24h abierta' : 'Ventana cerrada'}
                       </span>
                     )}
+                    {(() => {
+                      const st = nexaState(selected);
+                      if (!st) return null;
+                      const label = !st.active ? 'Nexa apagada'
+                        : st.paused ? `Nexa en pausa hasta ${clockTime(st.until)}${st.reason === 'handoff' ? ' · pidió asesor' : ''}`
+                          : 'Nexa atiende';
+                      const title = !st.active ? 'Clic para que Nexa atienda este chat'
+                        : st.paused ? 'Clic para que Nexa vuelva a responder ya' : 'Clic para que Nexa no responda este chat';
+                      const cls = !st.active ? 'bg-white text-gray-500 border-gray-200'
+                        : st.paused ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-violet-50 text-violet-700 border-violet-200';
+                      return (
+                        <button type="button" onClick={toggleNexa} disabled={nexaBusy} title={title}
+                          className={`inline-flex items-center gap-1 !px-2.5 !py-1 rounded-full !text-[11px] font-medium border whitespace-nowrap disabled:opacity-50 ${cls}`}>
+                          <Bot size={12} /> {label}
+                        </button>
+                      );
+                    })()}
                     {selectedDeal ? (
                       <button type="button" onClick={() => openDeal(selectedDeal.id)} title="Abrir el negocio"
                         className="inline-flex items-center gap-1.5 !px-2.5 !py-1 rounded-full !text-[11px] font-medium border border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:text-gray-900 transition whitespace-nowrap">
@@ -1188,6 +1241,7 @@ export default function WhatsAppInboxPage() {
                                   <div className="mt-1 flex items-center gap-1 justify-end text-[10px] text-gray-500">
                                     {m.source === 'demo' && <span className="mr-1 opacity-70">demo</span>}
                                     {m.source === 'app_echo' && <span className="mr-1">App</span>}
+                                    {m.source === 'nexa' && <span className="mr-1 inline-flex items-center gap-0.5 text-violet-600 font-medium"><Bot size={10} />Nexa</span>}
                                     <span>{clockTime(m.created_at)}</span>
                                     {outbound && <StatusTicks status={m.status} />}
                                   </div>
